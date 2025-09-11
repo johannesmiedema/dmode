@@ -19,7 +19,6 @@ from dmode import (
     argparse,
     Generate_volcano_plots,
     Generate_volcano_plot_single_chr,
-    gtf_parse,
     gtf_to_df
 )
 import logging
@@ -257,7 +256,7 @@ def main():
         "-v",
         dest="pvalue_correction",
         type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Bonferroni correction))",
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
     analysis_parser.add_argument(
@@ -330,7 +329,7 @@ def main():
         "-v",
         dest="pvalue_correction",
         type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Bonferroni correction))",
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
     volcano_parser.add_argument(
@@ -418,7 +417,7 @@ def main():
         "-v",
         dest="pvalue_correction",
         type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Bonferroni correction))",
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
     pos_parser.add_argument(
@@ -507,7 +506,7 @@ def main():
         "-v",
         dest="pvalue_correction",
         type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Bonferroni correction))",
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
     gene_extraction_parser.add_argument(
@@ -618,7 +617,7 @@ def main():
         "-v",
         dest="pvalue_correction",
         type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Bonferroni correction))",
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
     all_parser.add_argument(

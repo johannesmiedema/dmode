@@ -7,10 +7,8 @@ dependencies = [
     "pyarrow",
     "matplotlib",
     "scipy",
-    "gtfparse",
     "statsmodels",
-    "tqdm",
-    "polars<0.17"
+    "tqdm"
 ]
 
 

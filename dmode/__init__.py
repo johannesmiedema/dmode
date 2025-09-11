@@ -12,4 +12,3 @@ import os
 from dmode.utility import Generate_volcano_plots, Generate_volcano_plot_single_chr, Convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
 import argparse
-import gtfparse as gtf_parse

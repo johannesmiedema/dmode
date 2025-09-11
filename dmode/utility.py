@@ -1,8 +1,9 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import gtfparse as gtf_parse
 import math
+import os
+from tqdm import tqdm
 
 # //////// extract mean modficiation frequency value per each chromosome ////
 
@@ -169,48 +170,7 @@ def Generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:floa
     plt.tight_layout()
     return fig
     
-def gtf_to_df(gtf_file:str):
-    """
-    Parse a GTF annotation file and convert to pandas DataFrame.
-    
-    This function reads a GTF (Gene Transfer Format) file and extracts gene-level
-    annotations, returning a clean DataFrame suitable for genomic analysis.
-    
-    Parameters
-    ----------
-    gtf_file : str
-        Path to the GTF annotation file (e.g., from GENCODE or Ensembl).
-        
-    Returns
-    -------
-    pandas.DataFrame
-        DataFrame containing gene annotations with columns:
-        - 'seqname': chromosome/sequence name
-        - 'feature': annotation feature type (filtered to 'gene' only)
-        - 'start': gene start position
-        - 'end': gene end position
-        - 'gene_id': unique gene identifier
-        - 'gene_name': gene symbol/name
-        - 'strand': strand information ('+' or '-')
-        
-    Notes
-    -----
-    - Only retains entries where feature == 'gene' (filters out transcripts, exons, etc.)
-    - Uses gtfparse library for robust GTF parsing
-    - Extracts essential columns needed for gene-level analysis
-    - Gene coordinates are 1-based as per GTF specification
-    
-    Examples
-    --------
-    >>> genes_df = gtf_to_df("gencode.v44.annotation.gtf")
-    >>> print(f"Loaded {len(genes_df)} genes")
-    >>> print(genes_df.head())
-    """
-    gtf_df = gtf_parse.read_gtf(gtf_file)
-    gtf_df = gtf_df.to_pandas()
-    gtf_df = gtf_df[['seqname','feature','start','end','gene_id', 'gene_name', 'strand']]
-    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
-    return gtf_df
+
 
     
 def Generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
@@ -386,3 +346,122 @@ def Convert_bed_to_df(bed_file):
     df = pd.concat([df, attributes_df], axis=1)
 
     return df
+
+
+
+def parse_gtf(
+        filepath_or_buffer,
+        split_attributes=True,
+        features=None,
+        ):
+    # use a global string cache so that all strings get intern'd into
+    # a single numbering system
+    print("### Parse GTF ###")
+    required_columns = [
+    "seqname",
+    "source",
+    "feature",
+    "start",
+    "end",
+    "score",
+    "strand",
+    "frame",
+    "attributes"
+    ]
+
+    df = pd.read_csv(
+        filepath_or_buffer,
+        names=required_columns,  # force column names
+        header=None,               # no header row
+        sep="\t",                  # tab separator
+        comment="#",               # lines starting with # are ignored
+        na_values=".",
+        dtype={
+            "seqname": "string",
+            "source": "string",
+            "feature": "string",
+            "start": "Int64",
+            "end": "Int64",
+            "score": "float64",
+            "strand": "string",
+            "frame": "string",
+            "attributes": "string"
+        }
+    )
+
+    # fill NaN values in "frame" with 0
+    df["frame"] = df["frame"].fillna(0)
+    # replace all double quotes with single quotes in "attribute"
+    if features is not None:
+        df["feature"] = df[df["feature"].isin(features)]
+    if split_attributes:
+        gene_ids = []
+        gene_names = []
+        gene_types = []
+        for index,row in tqdm(df.iterrows(),total=df.shape[0]):
+            attribute_list = row["attributes"].split(";")
+            for element in attribute_list:
+                if not len(element) >= 1:
+                    continue
+                if element[0] == " ":
+                    element = element[1:]
+                if not len(element.split(" ")) > 1:
+                    continue
+                attribute = element.split(" ")[0]
+                value = element.split(" ")[1]
+                if attribute == "gene_id":
+                    gene_ids.append(value.replace('"',''))
+                elif attribute == "gene_type":
+                    gene_types.append(value.replace('"',''))
+                elif attribute == "gene_name":
+                    gene_names.append(value.replace('"',''))
+        df["gene_id"] = gene_ids
+        df["gene_type"] = gene_types
+        df["gene_name"] = gene_names
+    df = df.drop(columns="attributes")
+    print("Begin with gene association")
+    return df
+
+
+def gtf_to_df(gtf_file:str):
+    """
+    Parse a GTF annotation file and convert to pandas DataFrame.
+    
+    This function reads a GTF (Gene Transfer Format) file and extracts gene-level
+    annotations, returning a clean DataFrame suitable for genomic analysis.
+    
+    Parameters
+    ----------
+    gtf_file : str
+        Path to the GTF annotation file (e.g., from GENCODE or Ensembl).
+        
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame containing gene annotations with columns:
+        - 'seqname': chromosome/sequence name
+        - 'feature': annotation feature type (filtered to 'gene' only)
+        - 'start': gene start position
+        - 'end': gene end position
+        - 'gene_id': unique gene identifier
+        - 'gene_name': gene symbol/name
+        - 'strand': strand information ('+' or '-')
+        
+    Notes
+    -----
+    - Only retains entries where feature == 'gene' (filters out transcripts, exons, etc.)
+    - Uses gtfparse library for robust GTF parsing
+    - Extracts essential columns needed for gene-level analysis
+    - Gene coordinates are 1-based as per GTF specification
+    
+    Examples
+    --------
+    >>> genes_df = gtf_to_df("gencode.v44.annotation.gtf")
+    >>> print(f"Loaded {len(genes_df)} genes")
+    >>> print(genes_df.head())
+    """
+    gtf_file = os.path.abspath(gtf_file)
+    gtf_df = parse_gtf(gtf_file)
+    gtf_df = gtf_df[['seqname','feature','start','end','gene_id', 'gene_name', 'strand']]
+    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
+    return gtf_df
