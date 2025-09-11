@@ -1,0 +1,28 @@
+[project]
+name= "dmode"
+version = "0.1"
+description = "A differential modification site extraction CLI and python package"
+authors = [{ name = "Stefan Pastore, Nicolo Alagna, Johannes Miedema", email = "stpastor@uni-mainz.de" }]
+dependencies = [
+    "pyarrow",
+    "matplotlib",
+    "scipy",
+    "gtfparse",
+    "statsmodels",
+    "tqdm",
+    "polars<0.17"
+]
+
+
+
+[build-system]
+requires = ["setuptools>=61.0","wheel"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+dmode = "dmode.cli:main"
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+skip-string-normalization = true
