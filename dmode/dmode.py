@@ -130,7 +130,7 @@ class DmodE:
         self.reference_levels = reference_levels
         self.comparisons = []
         for ref_level in self.reference_levels:
-            for cond_level in set(self.conditions):
+            for cond_level in list(set(self.conditions)):
                 if not ref_level == cond_level:
                     self.comparisons.append((ref_level, cond_level))
                 else:
@@ -241,6 +241,8 @@ class DmodE:
         effect="predicted",
         test="F",
         id=None,
+        ref_level=None,
+        cond_level=None
     ):
         """
         Fit a logistic regression model for modification data using GLM with a binomial family.
@@ -319,7 +321,7 @@ class DmodE:
                     pd.Series(treatment, name="treatment"),
                     vars_df.reset_index(drop=True),
                 ],
-                axis=1,
+                axis=1
             )
         vars_combined_dummies = pd.get_dummies(vars_combined, drop_first=True)
         modelMat = sm.add_constant(vars_combined_dummies)
@@ -387,10 +389,8 @@ class DmodE:
         if len(np.unique(treatment)) > 2:
             mod_freq_diff = meths.max() - meths.min()
         else:
-            mod_freq_diff = meths.iloc[1] - meths.iloc[0]
+            mod_freq_diff = float(meths[ref_level]) - float(meths[cond_level])
 
-        # return result
-        # result = {'mod_freq_diff': 100*mod_freq_diff, 'p.value': p_value, 'q.value': p_value, 'id':id}
         result = {"mod_freq_diff": 100 * mod_freq_diff, "pvalue": p_value, "id": id}
         for name, val in meths.items():
             result[f"mod_freq_{name}"] = 100 * val
@@ -683,6 +683,16 @@ class DmodE:
         The method updates self.comparisons_dict with results.
         """
         comparisons_dict = {}
+        base_modification_type_dict={
+            "a":"m6A",
+            "69426": "Am",
+            "17596": "Ino",
+            "17802": "psU",
+            "19227": "Um",
+            "19229": "Gm",
+            "19228": "Cm",
+            "m": "m5C"
+        }
         for idx, (ref_level, cond_level) in enumerate(self.comparisons):
             print(f"### Comparison {idx + 1} of {len(self.comparisons)} ###")
             print(f"### {ref_level} vs {cond_level} ###")
@@ -767,6 +777,8 @@ class DmodE:
                         treatment,
                         vars_df=pd.DataFrame(),
                         id=position_token,
+                        ref_level=ref_level,
+                        cond_level=cond_level
                     )
                     test_results["positions"] = position_token
 
@@ -775,7 +787,10 @@ class DmodE:
                 test_results["start"] = token_split[1]
                 test_results["end"] = token_split[2]
                 test_results["strand"] = token_split[3]
-                test_results["mod_type"] = token_split[4]
+                try:
+                    test_results["mod_type"] = base_modification_type_dict[token_split[4]]
+                except TypeError:
+                    test_results["mod_type"] = token_split[4]
                 results_list.append(test_results)
             output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
             if correction_method == "SLIM":
@@ -783,14 +798,14 @@ class DmodE:
             if correction_method == "bh":
                 output_df["padj"] = self.benjamini_hochberg(output_df["pvalue"])
             output_df["neg_log_p"] = -np.log10(output_df["padj"])
-            comparisons_dict[f"{ref_level}_VS_{cond_level}"] = output_df
+            comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
         self.comparisons_dict = comparisons_dict
         if output_folder != "":
             os.makedirs(output_folder, exist_ok=True)
             for comparison in comparisons_dict.keys():
                 os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-                comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_mod.tsv",sep="\t",index=False)
-        return comparisons_dict
+                self.comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_mod.tsv",sep="\t",index=False)
+        return self.comparisons_dict
     
 
     def Extract_significant_positions(

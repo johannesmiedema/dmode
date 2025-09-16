@@ -157,7 +157,6 @@ def all_command(args):
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.comparisons_dict.keys():
-        
         ref_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":

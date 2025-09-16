@@ -390,7 +390,7 @@ def parse_gtf(
     )
 
     # fill NaN values in "frame" with 0
-    df["frame"] = df["frame"].fillna(0)
+    df["frame"] = df["frame"].fillna("0")
     # replace all double quotes with single quotes in "attribute"
     if features is not None:
         df["feature"] = df[df["feature"].isin(features)]
