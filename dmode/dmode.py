@@ -788,9 +788,11 @@ class DmodE:
                 test_results["end"] = token_split[2]
                 test_results["strand"] = token_split[3]
                 try:
-                    test_results["mod_type"] = base_modification_type_dict[token_split[4]]
-                except TypeError:
-                    test_results["mod_type"] = token_split[4]
+                    test_results["mod_type"] = base_modification_type_dict[str(token_split[4])]
+                    test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{base_modification_type_dict[str(token_split[4])]}"
+                except KeyError:
+                    test_results["mod_type"] = str(token_split[4])
+                    test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{token_split[4]}"
                 results_list.append(test_results)
             output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
             if correction_method == "SLIM":
