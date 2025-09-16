@@ -5,58 +5,6 @@ import math
 import os
 from tqdm import tqdm
 
-# //////// extract mean modficiation frequency value per each chromosome ////
-
-def Extract_mean_chr_modfreq(Filtered_data):
-    """
-    Calculate mean modification frequency for each chromosome in the dataset.
-    
-    This function computes the average modification frequency across all positions
-    for each chromosome, providing a chromosome-level summary of modification patterns.
-    
-    Parameters
-    ----------
-    Filtered_data : pandas.DataFrame
-        DataFrame containing modification data with columns:
-        - Column 0: chromosome names (e.g., 'chr1', 'chr2', ..., 'chrY')
-        - Column 10: modification frequency values (fraction modified)
-        
-    Returns
-    -------
-    numpy.ndarray
-        Array of mean modification frequencies, one value per chromosome.
-        Order corresponds to chromosome order in the input data (chr1 through chrY).
-        
-    Notes
-    -----
-    - The function assumes standard human chromosome naming (chr1-chr22, chrX, chrY)
-    - Stops processing at 'chrY' to ensure consistent chromosome set
-    - Uses the 11th column (index 10) as modification frequency values
-    - Computes simple arithmetic mean across all positions per chromosome
-    
-    Examples
-    --------
-    >>> mean_freqs = Extract_mean_chr_modfreq(filtered_data)
-    >>> print(f"Mean modification frequency for chr1: {mean_freqs[0]:.3f}")
-    """
-    Unique_names = Filtered_data.iloc[:,0].unique().tolist()
-    probe = Unique_names.index('chrY')
-    Unique_names = Unique_names[:probe + 1]
-
-    mean_mod_chr = np.zeros(len(Unique_names))
-
-    for i in range(len(Unique_names)):
-
-        name = Unique_names[i]
-
-        data_probe = Filtered_data[Filtered_data.iloc[:,0] == name]
-        mod_freq_array = data_probe.iloc[:,10].to_numpy()
-
-        mean_mod_chr[i] = np.mean(mod_freq_array)
-
-    return mean_mod_chr
-
-
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
 
 def Generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float):
