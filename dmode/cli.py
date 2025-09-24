@@ -125,7 +125,9 @@ def gene_extraction_command(args):
 def all_command(args):
     DmodE_object = fundamental_analysis(args)
     print("### Generate volcano plots ###")
+    print(DmodE_object.comparisons_dict.keys())
     for comparison in DmodE_object.comparisons_dict.keys():
+        print(args.output_folder)
         if args.chrom == "":
             fig1 = Generate_volcano_plot_single_chr(
                 "", DmodE_object.comparisons_dict[comparison], alpha=args.alpha
@@ -188,7 +190,6 @@ def all_command(args):
             genes_only=True,
             output_folder=args.output_folder,
         )
-
 
 def main():
     parser = argparse.ArgumentParser(
