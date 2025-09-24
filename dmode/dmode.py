@@ -156,8 +156,9 @@ class DmodE:
         Returns
         -------
         dict
-            Dictionary mapping condition names to lists of filtered DataFrames.
-            Each DataFrame contains modification data for one sample.
+            Dictionary mapping condition names to a dictionary of mapping filtered DataFrames to the samplename.
+            Each DataFrame contains modification data for one sample. 
+            Structure: {Condition: {sample_name: dataframe}}
             
         Notes
         -----
@@ -173,10 +174,11 @@ class DmodE:
         # data_list = os.listdir(self.data_folder)
 
         # Read all files
-        all_dataframes = [
-            pd.read_csv(fp, delimiter="\t", header=None) for fp in self.data_files
-        ]
-        for df in all_dataframes:
+        all_dataframes = {
+            fp:pd.read_csv(fp, delimiter="\t", header=None) for fp in self.data_files
+        }
+  
+        for df in all_dataframes.values():
             df.columns = [
                 "chrom",
                 "start position",
@@ -201,10 +203,16 @@ class DmodE:
         for idx, (df_Data, condition) in enumerate(
             zip(all_dataframes, self.conditions)
         ):
-            dataframe_condition_dict[condition] = []
+            dataframe_condition_dict[condition] = {}
         for idx, (df_Data, condition) in enumerate(
             zip(all_dataframes, self.conditions)
-        ):
+        ):  
+            #reformat sample name for labeling
+            df_name = df_Data
+            absolute_path = str.split(df_name, "/")[-1]
+            sample_name = str.split(absolute_path,".")[0]
+            #Filter dataframe by coverage and modification frequency
+            df_Data = all_dataframes[df_Data]
             df_Data_filtered = df_Data[
                 (df_Data["Nvalid_cov"] >= coverage_filter)
                 & (df_Data["fraction modified"] >= mod_freq_filter)
@@ -220,15 +228,15 @@ class DmodE:
                     df_Data_filtered["modified base code"],
                 )
             ]
-            dataframe_condition_dict[condition].append(df_Data_filtered)
+            dataframe_condition_dict[condition][sample_name]=df_Data_filtered
         self.dataframe_condition_dict = dataframe_condition_dict
-        
+
         # Chromosome processing
         possible_chromosomes = []
-        for chr_df in all_dataframes:
+        for chr_df in list(all_dataframes.values()):
             possible_chromosomes = possible_chromosomes + list(chr_df["chrom"])
         self.chr_names = list(reversed(sorted(list(set(possible_chromosomes)))))
-        
+
         return dataframe_condition_dict
 
     def logReg(
@@ -697,8 +705,8 @@ class DmodE:
             print(f"### Comparison {idx + 1} of {len(self.comparisons)} ###")
             print(f"### {ref_level} vs {cond_level} ###")
             output_df = pd.DataFrame()
-            reference_dfs = [df for df in self.dataframe_condition_dict[ref_level]]
-            condition_dfs = [df for df in self.dataframe_condition_dict[cond_level]]
+            reference_dfs = [df for df in list(self.dataframe_condition_dict[ref_level].values())]
+            condition_dfs = [df for df in list(self.dataframe_condition_dict[cond_level].values())]
             # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
             intersection_lists = []
             for df_element in reference_dfs + condition_dfs:
@@ -714,11 +722,11 @@ class DmodE:
 
             reference_dfs = [
                 filter_and_sort(df, intersecting_position_tokens)
-                for df in self.dataframe_condition_dict[ref_level]
+                for df in list(self.dataframe_condition_dict[ref_level].values())
             ]
             condition_dfs = [
                 filter_and_sort(df, intersecting_position_tokens)
-                for df in self.dataframe_condition_dict[cond_level]
+                for df in list(self.dataframe_condition_dict[cond_level].values())
             ]
             intersecting_position_tokens = sorted(intersecting_position_tokens)
 
