@@ -8,7 +8,14 @@ dependencies = [
     "matplotlib",
     "scipy",
     "statsmodels",
-    "tqdm"
+    "tqdm",
+    "anndata",
+    "formulaic",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "formulaic-contrasts",
+    "pydeseq2"
 ]
 
 

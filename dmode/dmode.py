@@ -307,9 +307,9 @@ class DmodE:
         treatment = np.array(treatment)
         # correct counts and treatment for NAs in counts
 
-        w = counts[: len(counts) // 2] + counts[len(counts) // 2 :]
-        y = counts[: len(counts) // 2]
-        prop = y / w
+        number_of_all_reads = counts[: len(counts) // 2] + counts[len(counts) // 2 :]
+        number_of_modified_reads = counts[: len(counts) // 2]
+        proportion_mod_by_all = number_of_modified_reads / number_of_all_reads
         counts = list(counts)
         treatment = list(treatment)
         # full model formula
@@ -326,37 +326,37 @@ class DmodE:
         vars_combined_dummies = pd.get_dummies(vars_combined, drop_first=True)
         modelMat = sm.add_constant(vars_combined_dummies)
         modelMat = modelMat.astype(float)
-        glm_full = sm.GLM(prop, modelMat, family=sm.families.Binomial(), var_weights=w)
-        obj = glm_full.fit()
-        mu = obj.fittedvalues
-        nprm = len(obj.params)
+        glm_full = sm.GLM(proportion_mod_by_all, modelMat, family=sm.families.Binomial(), var_weights=number_of_all_reads)
+        logReg_obj = glm_full.fit()
+        fitted_values = logReg_obj.fittedvalues
+        number_of_parameters = len(logReg_obj.params)
 
         if vars_combined.shape[1] > 1:
-            cov_mat = sm.add_constant(
+            covariat_matrix = sm.add_constant(
                 pd.get_dummies(vars_combined.iloc[:, 1:], drop_first=True)
             )
-            cov_mat = cov_mat.astype(float)
-            objCov = sm.GLM(prop, cov_mat, family=sm.families.Binomial(), var_weights=w)
+            covariat_matrix = covariat_matrix.astype(float)
+            objCov = sm.GLM(proportion_mod_by_all, covariat_matrix, family=sm.families.Binomial(), var_weights=number_of_all_reads)
             objCov = objCov.fit()
-            deviance = objCov.deviance - obj.deviance
-            ddf = objCov.df_resid - obj.df_resid
+            deviance = objCov.deviance - logReg_obj.deviance
+            ddf = objCov.df_resid - logReg_obj.df_resid
         else:
-            deviance = obj.null_deviance - obj.deviance
-            ddf = (obj.nobs - 1) - obj.df_resid
+            deviance = logReg_obj.null_deviance - logReg_obj.deviance
+            ddf = (logReg_obj.nobs - 1) - logReg_obj.df_resid
 
         # compute overdispersion
         if overdispersion == "none":
             phi = 1
         else:
-            uresids = (y - w * mu) / np.sqrt(mu * (w - w * mu))
-            phi_raw = np.sum(uresids**2) / (len(w) - nprm)
+            uresids = (number_of_modified_reads - number_of_all_reads * fitted_values) / np.sqrt(fitted_values * (number_of_all_reads - number_of_all_reads * fitted_values))
+            phi_raw = np.sum(uresids**2) / (len(number_of_all_reads) - number_of_parameters)
             if overdispersion == "MN":
                 phi = max(phi_raw, 1)
         # elif overdispersion == "shrinkMN":
         #     df_prior = parShrinkMN.get("df.prior", 0)
         #     var_prior = parShrinkMN.get("var.prior", 1)
-        #     df_total = (len(w)-nprm) + df_prior
-        #     phi = max(((len(w)-nprm)*phi_raw + df_prior*var_prior)/df_total, 1)
+        #     df_total = (len(number_of_all_reads)-number_of_parameters) + df_prior
+        #     phi = max(((len(number_of_all_reads)-number_of_parameters) * phi_raw + df_prior*var_prior)/df_total, 1)
 
         if test == "F" and phi > 1:
             test_type = "F"
@@ -365,7 +365,7 @@ class DmodE:
 
         # p-value calculation
         if test_type == "F":
-            p_value = f.sf(deviance / phi, ddf, len(w) - nprm)
+            p_value = f.sf(deviance / phi, ddf, len(number_of_all_reads) - number_of_parameters)
         else:
             p_value = chi2.sf(deviance / phi, 1)
 
@@ -374,25 +374,25 @@ class DmodE:
 
         # effect size calculation
         if effect == "wmean":
-            meths = (
-                pd.DataFrame({"y": y, "w": w, "treatment": treatment})
+            modifications = (
+                pd.DataFrame({"number_of_modified_reads": number_of_modified_reads, "number_of_all_reads": number_of_all_reads, "treatment": treatment})
                 .groupby("treatment")
                 .sum()
             )
-            meths = meths["y"] / meths["w"]
+            modifications = modifications["number_of_modified_reads"] / modifications["number_of_all_reads"]
         elif effect == "mean":
-            meths = pd.Series(prop).groupby(treatment).mean()
+            modifications = pd.Series(proportion_mod_by_all).groupby(treatment).mean()
         elif effect == "predicted":
-            meths = pd.Series(mu).groupby(treatment).mean()
+            modifications = pd.Series(fitted_values).groupby(treatment).mean()
 
         # difference
         if len(np.unique(treatment)) > 2:
-            mod_freq_diff = meths.max() - meths.min()
+            mod_freq_diff = modifications.max() - modifications.min()
         else:
-            mod_freq_diff = float(meths[ref_level]) - float(meths[cond_level])
+            mod_freq_diff = float(modifications[ref_level]) - float(modifications[cond_level])
 
         result = {"mod_freq_diff": 100 * mod_freq_diff, "pvalue": p_value, "id": id}
-        for name, val in meths.items():
+        for name, val in modifications.items():
             result[f"mod_freq_{name}"] = 100 * val
         return result
 
@@ -447,7 +447,7 @@ class DmodE:
             f"mod_freq_{cond_level}": (table[0, 0] / table[0, :].sum()) * 100,
         }
 
-    def SLIMfunc(self, rawp, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=False):
+    def SLIMfunc(self, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=False):
         """
         Perform SLIM (Significance Level-based Iterative Method) multiple testing correction.
         
@@ -457,7 +457,7 @@ class DmodE:
         
         Parameters
         ----------
-        rawp : array-like
+        raw_pvalues : array-like
             List/array of raw p-values to be corrected.
         STA : float, default 0.1
             Starting threshold for π₀ estimation.
@@ -486,19 +486,19 @@ class DmodE:
         This method can be more powerful than standard Benjamini-Hochberg when
         the proportion of true alternatives is high.
         """
-        rawp = np.array(rawp)
-        m = len(rawp)
+        raw_pvalues = np.array(raw_pvalues)
+        number_of_pvalues = len(raw_pvalues)
 
         # -------------------------
         # 1. Observed points
         lambda_ga = np.arange(0, 1.001, 0.001)
 
-        def f1(lambda_, rawp):
-            return np.sum(rawp < lambda_) / len(rawp)
+        def f1(lambda_, raw_pvalues):
+            return np.sum(raw_pvalues < lambda_) / len(raw_pvalues)
 
-        gamma_ga = np.array([f1(l, rawp) for l in lambda_ga])
-        Gamma = gamma_ga.copy()
-        alpha_mtx = gamma_ga[np.where(lambda_ga == 0.05)]
+        gamma_ga = np.array([f1(lambda_i, raw_pvalues) for lambda_i in lambda_ga])
+        #Gamma = gamma_ga.copy()
+        #alpha_mtx = gamma_ga[np.where(lambda_ga == 0.05)]
 
         # -------------------------
         # 2. Estimation of pi0 by linear model
@@ -507,7 +507,7 @@ class DmodE:
         for i in range(1, Divi + 1):
             cutoff = STA + (i / Divi) * (1 - STA)
             lambda_seq = np.linspace(cutoff - itv, cutoff, int(10) + 1)
-            gamma_seq = np.array([f1(l, rawp) for l in lambda_seq])
+            gamma_seq = np.array([f1(l, raw_pvalues) for l in lambda_seq])
             # simple linear regression
             slope, intercept = np.polyfit(lambda_seq, gamma_seq, 1)
             pi0_mtx.append(slope)
@@ -532,8 +532,8 @@ class DmodE:
             pi0s_est_COM.append(pi0_est)
 
             # condition for P_pi1
-            idx = max(int(len(rawp) * (1 - pi0_est)), 1) - 1
-            P_pi1 = np.sort(rawp)[idx]
+            idx = max(int(len(raw_pvalues) * (1 - pi0_est)), 1) - 1
+            P_pi1 = np.sort(raw_pvalues)[idx]
             P_pi1_mtx.append(P_pi1)
 
             maxFDR = Pz * pi0_est / (1 - (1 - Pz) * pi0_est)
@@ -542,25 +542,25 @@ class DmodE:
             # compute q-values
             # simple BH-like q-value approximation
             def QValuesfun(pvals, pi0):
-                m = len(pvals)
+                number_of_pvalues_ = len(pvals)
                 sorted_idx = np.argsort(pvals)
                 sorted_pvals = pvals[sorted_idx]
-                qvals = pi0 * sorted_pvals * m / np.arange(1, m + 1)
+                qvals = pi0 * sorted_pvals * number_of_pvalues_ / np.arange(1, number_of_pvalues_ + 1)
                 qvals = np.minimum.accumulate(qvals[::-1])[::-1]
                 qvals_out = np.empty_like(qvals)
                 qvals_out[sorted_idx] = qvals
                 return qvals_out
 
-            qvalues_combLR = QValuesfun(rawp, pi0_est)
+            qvalues_combLR = QValuesfun(raw_pvalues, pi0_est)
             selected = np.where(qvalues_combLR < maxFDR)[0]
             n_com.append(selected)
             Num_mtx.append(len(selected))
-            pi1_act_mtx.append(len(selected) / len(rawp))
+            pi1_act_mtx.append(len(selected) / len(raw_pvalues))
 
         # -------------------------
         # 4. Judging by max FDR
         pi1s_est_COM = 1 - np.array(pi0s_est_COM)
-        Diff = np.sum(rawp <= Pz) / len(rawp) - np.array(pi1_act_mtx)
+        Diff = np.sum(raw_pvalues <= Pz) / len(raw_pvalues) - np.array(pi1_act_mtx)
 
         loc = np.argmin(np.abs(Diff))
         Diff_loc = Diff[loc]
@@ -574,12 +574,12 @@ class DmodE:
             plt.figure(figsize=(12, 5))
 
             plt.subplot(1, 2, 1)
-            plt.hist(rawp, bins=50)
+            plt.hist(raw_pvalues, bins=50)
             plt.title("Histogram of p-values")
 
             plt.subplot(1, 2, 2)
             plt.plot(lambda_ga, gamma_ga, label="CPD of p-value")
-            qValues = QValuesfun(rawp, pi0_Est)
+            qValues = QValuesfun(raw_pvalues, pi0_Est)
             gammaq_ga = np.array([f1(l, qValues) for l in lambda_ga])
             plt.plot(lambda_ga, gammaq_ga, "--", color="blue", label="CPD of q-value")
             plt.axvline(Pz, color="black", linestyle=":", label=f"Pmax={Pz}")
@@ -591,9 +591,9 @@ class DmodE:
 
             plt.show()
 
-        m = len(rawp)
-        sorted_idx = np.argsort(rawp)
-        sorted_pvals = rawp[sorted_idx]
+        m = len(raw_pvalues)
+        sorted_idx = np.argsort(raw_pvalues)
+        sorted_pvals = raw_pvalues[sorted_idx]
 
         qvals = pi0_Est * sorted_pvals * m / np.arange(1, m + 1)
         qvals = np.minimum.accumulate(qvals[::-1])[::-1]  # ensure monotonicity
