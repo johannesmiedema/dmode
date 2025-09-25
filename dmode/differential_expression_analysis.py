@@ -6,6 +6,7 @@ from pydeseq2.ds import DeseqStats
 from pydeseq2.utils import load_example_data
 import matplotlib.pyplot as plt
 import seaborn as sns
+from dmode import DmodE
 
 def merge_single_sample_feature_count_table(input_files: list, conditions: list, samplenames:list, output_file: str)->pd.DataFrame | dict:
     df_temp = pd.read_csv(input_files[0], sep="\t", header=1)

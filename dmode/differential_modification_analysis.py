@@ -9,173 +9,175 @@ from math import log, exp, isinf
 import statsmodels.api as sm
 from scipy.stats import f, chi2, rankdata
 from tqdm import tqdm
+from dmode import DmodE
 
 def logReg(
-        counts_modified_sites,
-        counts_unmodified_sites,
-        treatment,
-        vars_df,
-        overdispersion="MN",
-        effect="predicted",
-        test="F",
-        id=None,
-        ref_level=None,
-        cond_level=None
-    ):
-        """
-        Fit a logistic regression model for modification data using GLM with a binomial family.
+    dmode_obj,
+    counts_modified_sites,
+    counts_unmodified_sites,
+    treatment,
+    vars_df,
+    overdispersion="MN",
+    effect="predicted",
+    test="F",
+    id=None,
+    ref_level=None,
+    cond_level=None
+):
+    """
+    Fit a logistic regression model for modification data using GLM with a binomial family.
 
-        Parameters
-        ----------
-        counts_modified_sites : list or array-like of int
-            Counts of modified sites (e.g., methylated reads) for each sample.
-        counts_unmodified_sites : list or array-like of int
-            Counts of unmodified sites (e.g., unmethylated reads) for each sample.
-        treatment : list or array-like
-            Treatment group labels corresponding to each sample.
-            Used as the main explanatory variable.
-        vars_df : pandas.DataFrame or None
-            Optional additional covariates to include in the regression model.
-            If None or empty, only treatment is used.
-        overdispersion : {"none", "MN"}
-            Method for handling overdispersion:
-                - "none" : assume no overdispersion (phi = 1).
-                - "MN"   : estimate overdispersion using Pearson residuals
-                        and ensure phi ≥ 1.
-                # (future: "shrinkMN" could be supported)
-        effect : {"wmean", "mean", "predicted"}
-            Method for computing effect size between groups:
-                - "wmean" : weighted mean methylation per group.
-                - "mean" : simple average methylation proportion per group.
-                - "predicted" : mean fitted value (from model prediction) per group.
-        test : {"F", "Chisq"}
-            Type of statistical test for deviance:
-                - "F" : F-test (only if overdispersion phi > 1).
-                - "Chisq" : Chi-squared test.
-        id : str
-            Identifier of the modification site of interest.
+    Parameters
+    ----------
+    counts_modified_sites : list or array-like of int
+        Counts of modified sites (e.g., methylated reads) for each sample.
+    counts_unmodified_sites : list or array-like of int
+        Counts of unmodified sites (e.g., unmethylated reads) for each sample.
+    treatment : list or array-like
+        Treatment group labels corresponding to each sample.
+        Used as the main explanatory variable.
+    vars_df : pandas.DataFrame or None
+        Optional additional covariates to include in the regression model.
+        If None or empty, only treatment is used.
+    overdispersion : {"none", "MN"}
+        Method for handling overdispersion:
+            - "none" : assume no overdispersion (phi = 1).
+            - "MN"   : estimate overdispersion using Pearson residuals
+                    and ensure phi ≥ 1.
+            # (future: "shrinkMN" could be supported)
+    effect : {"wmean", "mean", "predicted"}
+        Method for computing effect size between groups:
+            - "wmean" : weighted mean methylation per group.
+            - "mean" : simple average methylation proportion per group.
+            - "predicted" : mean fitted value (from model prediction) per group.
+    test : {"F", "Chisq"}
+        Type of statistical test for deviance:
+            - "F" : F-test (only if overdispersion phi > 1).
+            - "Chisq" : Chi-squared test.
+    id : str
+        Identifier of the modification site of interest.
 
-        Returns
-        -------
-        result : dict
-            Dictionary with keys:
-                - "mod_freq_diff" : float
-                    Difference in methylation percentage (group 2 – group 1).
-                - "p.value" : float
-                    P-value from the chosen test (F or Chi-squared).
-                - "q.value" : float
-                    Same as p-value (placeholder for multiple testing correction).
-                - "id" : str
-                    Identifier passed to the function.
-                - "meth_<group>" : float
-                    Group-specific methylation percentage estimates, where `<group>`
-                    corresponds to treatment labels.
+    Returns
+    -------
+    result : dict
+        Dictionary with keys:
+            - "mod_freq_diff" : float
+                Difference in methylation percentage (group 2 – group 1).
+            - "p.value" : float
+                P-value from the chosen test (F or Chi-squared).
+            - "q.value" : float
+                Same as p-value (placeholder for multiple testing correction).
+            - "id" : str
+                Identifier passed to the function.
+            - "meth_<group>" : float
+                Group-specific methylation percentage estimates, where `<group>`
+                corresponds to treatment labels.
 
-        Notes
-        -----
-        - The model is fit using `statsmodels.GLM` with a binomial family,
-        weights equal to total read counts per sample.
-        - Overdispersion is handled by adjusting the test statistic with `phi`.
-        - For >2 treatment groups, `mod_freq_diff` is defined as the difference
-        between the maximum and minimum methylation across groups.
-        - Intended for analyzing site-level methylation (or other binary event counts)
-        between conditions.
-        """
-        counts = np.array(counts_modified_sites + counts_unmodified_sites)
-        treatment = np.array(treatment)
-        # correct counts and treatment for NAs in counts
+    Notes
+    -----
+    - The model is fit using `statsmodels.GLM` with a binomial family,
+    weights equal to total read counts per sample.
+    - Overdispersion is handled by adjusting the test statistic with `phi`.
+    - For >2 treatment groups, `mod_freq_diff` is defined as the difference
+    between the maximum and minimum methylation across groups.
+    - Intended for analyzing site-level methylation (or other binary event counts)
+    between conditions.
+    """
+    counts = np.array(counts_modified_sites + counts_unmodified_sites)
+    treatment = np.array(treatment)
+    # correct counts and treatment for NAs in counts
 
-        number_of_all_reads = counts[: len(counts) // 2] + counts[len(counts) // 2 :]
-        number_of_modified_reads = counts[: len(counts) // 2]
-        proportion_mod_by_all = number_of_modified_reads / number_of_all_reads
-        counts = list(counts)
-        treatment = list(treatment)
-        # full model formula
-        if vars_df is None or vars_df.empty:
-            vars_combined = pd.DataFrame({"treatment": treatment})
-        else:
-            vars_combined = pd.concat(
-                [
-                    pd.Series(treatment, name="treatment"),
-                    vars_df.reset_index(drop=True),
-                ],
-                axis=1
-            )
-        vars_combined_dummies = pd.get_dummies(vars_combined, drop_first=True)
-        modelMat = sm.add_constant(vars_combined_dummies)
-        modelMat = modelMat.astype(float)
-        glm_full = sm.GLM(proportion_mod_by_all, modelMat, family=sm.families.Binomial(), var_weights=number_of_all_reads)
-        logReg_obj = glm_full.fit()
-        fitted_values = logReg_obj.fittedvalues
-        number_of_parameters = len(logReg_obj.params)
+    number_of_all_reads = counts[: len(counts) // 2] + counts[len(counts) // 2 :]
+    number_of_modified_reads = counts[: len(counts) // 2]
+    proportion_mod_by_all = number_of_modified_reads / number_of_all_reads
+    counts = list(counts)
+    treatment = list(treatment)
+    # full model formula
+    if vars_df is None or vars_df.empty:
+        vars_combined = pd.DataFrame({"treatment": treatment})
+    else:
+        vars_combined = pd.concat(
+            [
+                pd.Series(treatment, name="treatment"),
+                vars_df.reset_index(drop=True),
+            ],
+            axis=1
+        )
+    vars_combined_dummies = pd.get_dummies(vars_combined, drop_first=True)
+    modelMat = sm.add_constant(vars_combined_dummies)
+    modelMat = modelMat.astype(float)
+    glm_full = sm.GLM(proportion_mod_by_all, modelMat, family=sm.families.Binomial(), var_weights=number_of_all_reads)
+    logReg_obj = glm_full.fit()
+    fitted_values = logReg_obj.fittedvalues
+    number_of_parameters = len(logReg_obj.params)
 
-        if vars_combined.shape[1] > 1:
-            covariat_matrix = sm.add_constant(
-                pd.get_dummies(vars_combined.iloc[:, 1:], drop_first=True)
-            )
-            covariat_matrix = covariat_matrix.astype(float)
-            objCov = sm.GLM(proportion_mod_by_all, covariat_matrix, family=sm.families.Binomial(), var_weights=number_of_all_reads)
-            objCov = objCov.fit()
-            deviance = objCov.deviance - logReg_obj.deviance
-            ddf = objCov.df_resid - logReg_obj.df_resid
-        else:
-            deviance = logReg_obj.null_deviance - logReg_obj.deviance
-            ddf = (logReg_obj.nobs - 1) - logReg_obj.df_resid
+    if vars_combined.shape[1] > 1:
+        covariat_matrix = sm.add_constant(
+            pd.get_dummies(vars_combined.iloc[:, 1:], drop_first=True)
+        )
+        covariat_matrix = covariat_matrix.astype(float)
+        objCov = sm.GLM(proportion_mod_by_all, covariat_matrix, family=sm.families.Binomial(), var_weights=number_of_all_reads)
+        objCov = objCov.fit()
+        deviance = objCov.deviance - logReg_obj.deviance
+        ddf = objCov.df_resid - logReg_obj.df_resid
+    else:
+        deviance = logReg_obj.null_deviance - logReg_obj.deviance
+        ddf = (logReg_obj.nobs - 1) - logReg_obj.df_resid
 
-        # compute overdispersion
-        if overdispersion == "none":
-            phi = 1
-        else:
-            uresids = (number_of_modified_reads - number_of_all_reads * fitted_values) / np.sqrt(fitted_values * (number_of_all_reads - number_of_all_reads * fitted_values))
-            phi_raw = np.sum(uresids**2) / (len(number_of_all_reads) - number_of_parameters)
-            if overdispersion == "MN":
-                phi = max(phi_raw, 1)
-        # elif overdispersion == "shrinkMN":
-        #     df_prior = parShrinkMN.get("df.prior", 0)
-        #     var_prior = parShrinkMN.get("var.prior", 1)
-        #     df_total = (len(number_of_all_reads)-number_of_parameters) + df_prior
-        #     phi = max(((len(number_of_all_reads)-number_of_parameters) * phi_raw + df_prior*var_prior)/df_total, 1)
+    # compute overdispersion
+    if overdispersion == "none":
+        phi = 1
+    else:
+        uresids = (number_of_modified_reads - number_of_all_reads * fitted_values) / np.sqrt(fitted_values * (number_of_all_reads - number_of_all_reads * fitted_values))
+        phi_raw = np.sum(uresids**2) / (len(number_of_all_reads) - number_of_parameters)
+        if overdispersion == "MN":
+            phi = max(phi_raw, 1)
+    # elif overdispersion == "shrinkMN":
+    #     df_prior = parShrinkMN.get("df.prior", 0)
+    #     var_prior = parShrinkMN.get("var.prior", 1)
+    #     df_total = (len(number_of_all_reads)-number_of_parameters) + df_prior
+    #     phi = max(((len(number_of_all_reads)-number_of_parameters) * phi_raw + df_prior*var_prior)/df_total, 1)
 
-        if test == "F" and phi > 1:
-            test_type = "F"
-        else:
-            test_type = "Chisq"
+    if test == "F" and phi > 1:
+        test_type = "F"
+    else:
+        test_type = "Chisq"
 
-        # p-value calculation
-        if test_type == "F":
-            p_value = f.sf(deviance / phi, ddf, len(number_of_all_reads) - number_of_parameters)
-        else:
-            p_value = chi2.sf(deviance / phi, 1)
+    # p-value calculation
+    if test_type == "F":
+        p_value = f.sf(deviance / phi, ddf, len(number_of_all_reads) - number_of_parameters)
+    else:
+        p_value = chi2.sf(deviance / phi, 1)
 
-        if np.isnan(p_value):
-            p_value = 1
+    if np.isnan(p_value):
+        p_value = 1
 
-        # effect size calculation
-        if effect == "wmean":
-            modifications = (
-                pd.DataFrame({"number_of_modified_reads": number_of_modified_reads, "number_of_all_reads": number_of_all_reads, "treatment": treatment})
-                .groupby("treatment")
-                .sum()
-            )
-            modifications = modifications["number_of_modified_reads"] / modifications["number_of_all_reads"]
-        elif effect == "mean":
-            modifications = pd.Series(proportion_mod_by_all).groupby(treatment).mean()
-        elif effect == "predicted":
-            modifications = pd.Series(fitted_values).groupby(treatment).mean()
+    # effect size calculation
+    if effect == "wmean":
+        modifications = (
+            pd.DataFrame({"number_of_modified_reads": number_of_modified_reads, "number_of_all_reads": number_of_all_reads, "treatment": treatment})
+            .groupby("treatment")
+            .sum()
+        )
+        modifications = modifications["number_of_modified_reads"] / modifications["number_of_all_reads"]
+    elif effect == "mean":
+        modifications = pd.Series(proportion_mod_by_all).groupby(treatment).mean()
+    elif effect == "predicted":
+        modifications = pd.Series(fitted_values).groupby(treatment).mean()
 
-        # difference
-        if len(np.unique(treatment)) > 2:
-            mod_freq_diff = modifications.max() - modifications.min()
-        else:
-            mod_freq_diff = float(modifications[ref_level]) - float(modifications[cond_level])
+    # difference
+    if len(np.unique(treatment)) > 2:
+        mod_freq_diff = modifications.max() - modifications.min()
+    else:
+        mod_freq_diff = float(modifications[ref_level]) - float(modifications[cond_level])
 
-        result = {"mod_freq_diff": 100 * mod_freq_diff, "pvalue": p_value, "id": id}
-        for name, val in modifications.items():
-            result[f"mod_freq_{name}"] = 100 * val
-        return result
+    result = {"mod_freq_diff": 100 * mod_freq_diff, "pvalue": p_value, "id": id}
+    for name, val in modifications.items():
+        result[f"mod_freq_{name}"] = 100 * val
+    return result
 
 def fisher_exact_test(
-    table: np.array, id: str, ref_level: str, cond_level: str
+    dmode_obj, table: np.array, id: str, ref_level: str, cond_level: str
 ):
     """
     Perform Fisher's exact test on a 2x2 contingency table and compute methylation difference.
@@ -225,7 +227,7 @@ def fisher_exact_test(
         f"mod_freq_{cond_level}": (table[0, 0] / table[0, :].sum()) * 100,
     }
 
-def SLIMfunc(raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=False):
+def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=False):
     """
     Perform SLIM (Significance Level-based Iterative Method) multiple testing correction.
     
@@ -475,8 +477,8 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
         print(f"### Comparison {idx + 1} of {len(dmode_obj.comparisons)} ###")
         print(f"### {ref_level} vs {cond_level} ###")
         output_df = pd.DataFrame()
-        reference_dfs = [df for df in dmode_obj.dataframe_condition_dict[ref_level]]
-        condition_dfs = [df for df in dmode_obj.dataframe_condition_dict[cond_level]]
+        reference_dfs = [df for df in list(dmode_obj.dataframe_condition_dict[ref_level].values())]
+        condition_dfs = [df for df in list(dmode_obj.dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
@@ -492,11 +494,11 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
 
         reference_dfs = [
             filter_and_sort(df, intersecting_position_tokens)
-            for df in dmode_obj.dataframe_condition_dict[ref_level]
+            for df in list(dmode_obj.dataframe_condition_dict[ref_level].values())
         ]
         condition_dfs = [
             filter_and_sort(df, intersecting_position_tokens)
-            for df in dmode_obj.dataframe_condition_dict[cond_level]
+            for df in list(dmode_obj.dataframe_condition_dict[cond_level].values())
         ]
         intersecting_position_tokens = sorted(intersecting_position_tokens)
 
