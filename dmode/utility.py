@@ -1,13 +1,12 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import math
 import os
 from tqdm import tqdm
 
 
 
-def Convert_bed_to_df(bed_file):
+def convert_bed_to_df(bed_file):
     """
     Convert BED file intersected with GTF annotations to pandas DataFrame.
     
@@ -128,10 +127,13 @@ def parse_gtf(
         df["feature"] = df[df["feature"].isin(features)]
     if split_attributes:
         gene_ids = []
+        transcript_ids = []
+        transcript_names = []
         gene_names = []
         gene_types = []
-        for index,row in tqdm(df.iterrows(),total=df.shape[0]):
-            attribute_list = row["attributes"].split(";")
+        test_counter = [0,0,0,0,0]
+        for feature,attribute_string in tqdm(zip(df['feature'],df["attributes"]),total=df.shape[0]):
+            attribute_list = attribute_string.split(";")
             for element in attribute_list:
                 if not len(element) >= 1:
                     continue
@@ -143,11 +145,28 @@ def parse_gtf(
                 value = element.split(" ")[1]
                 if attribute == "gene_id":
                     gene_ids.append(value.replace('"',''))
+                    test_counter[0] += 1
+                elif attribute == "transcript_id":
+                    transcript_ids.append(value.replace('"',''))
+                    test_counter[1] += 1
+                elif attribute == "transcript_name":
+                    transcript_names.append(value.replace('"',''))
+                    test_counter[2] += 1
                 elif attribute == "gene_type":
                     gene_types.append(value.replace('"',''))
+                    test_counter[3] += 1
                 elif attribute == "gene_name":
                     gene_names.append(value.replace('"',''))
+                    test_counter[4] += 1
+            if feature == "gene":
+                transcript_ids.append("")
+                test_counter[1] += 1
+                transcript_names.append("")
+                test_counter[2] += 1
+        print(f"Extracted {test_counter[0]} gene_ids, {test_counter[1]} transcript_ids, {test_counter[2]} transcript_names, {test_counter[3]} gene_types, {test_counter[4]} gene_names")
         df["gene_id"] = gene_ids
+        df["transcript_id"] = transcript_ids
+        df["transcript_name"] = transcript_names
         df["gene_type"] = gene_types
         df["gene_name"] = gene_names
     df = df.drop(columns="attributes")
@@ -194,6 +213,6 @@ def gtf_to_df(gtf_file:str):
     """
     gtf_file = os.path.abspath(gtf_file)
     gtf_df = parse_gtf(gtf_file)
-    gtf_df = gtf_df[['seqname','feature','start','end','gene_id', 'gene_name', 'strand']]
-    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
+    gtf_df = gtf_df[['seqname','feature','start','end','gene_id','transcript_id', 'transcript_name', 'gene_name', 'strand']]
+    #gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     return gtf_df

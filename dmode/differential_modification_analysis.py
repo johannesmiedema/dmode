@@ -2,14 +2,15 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import os
-from scipy.stats import ttest_ind, fisher_exact, hypergeom
-from dmode.utility import Generate_volcano_plots, Convert_bed_to_df, gtf_to_df
+from scipy.stats import fisher_exact
+from dmode.utility import convert_bed_to_df, gtf_to_df
 import numpy as np
 from math import log, exp, isinf
 import statsmodels.api as sm
 from scipy.stats import f, chi2, rankdata
 from tqdm import tqdm
-from dmode import DmodE
+from dmode.dmode import DmodE
+import math
 
 def logReg(
     dmode_obj,
@@ -424,7 +425,11 @@ def benjamini_hochberg(dmode_obj, pvals):
     bh_pvals[sorted_idx] = adjusted
     return bh_pvals
 
-def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
+
+
+### Genome based differential modification analysis ###
+
+def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_folder=""):
     """
     Perform differential modification analysis between all specified comparisons.
     
@@ -460,7 +465,7 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
     - Results are saved as tab-separated files if output_folder is specified
     - Progress is shown with tqdm progress bars
     
-    The method updates dmode_obj.comparisons_dict with results.
+    The method updates dmode_obj.diff_gene_mod_comparisons_dict with results.
     """
     comparisons_dict = {}
     base_modification_type_dict={
@@ -473,12 +478,12 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
         "19228": "Cm",
         "m": "m5C"
     }
-    for idx, (ref_level, cond_level) in enumerate(dmode_obj.comparisons):
-        print(f"### Comparison {idx + 1} of {len(dmode_obj.comparisons)} ###")
+    for idx, (ref_level, cond_level) in enumerate(dmode_obj.diff_gene_mod_comparisons):
+        print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_gene_mod_comparisons)} ###")
         print(f"### {ref_level} vs {cond_level} ###")
         output_df = pd.DataFrame()
-        reference_dfs = [df for df in list(dmode_obj.dataframe_condition_dict[ref_level].values())]
-        condition_dfs = [df for df in list(dmode_obj.dataframe_condition_dict[cond_level].values())]
+        reference_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values())]
+        condition_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
@@ -494,11 +499,11 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
 
         reference_dfs = [
             filter_and_sort(df, intersecting_position_tokens)
-            for df in list(dmode_obj.dataframe_condition_dict[ref_level].values())
+            for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values())
         ]
         condition_dfs = [
             filter_and_sort(df, intersecting_position_tokens)
-            for df in list(dmode_obj.dataframe_condition_dict[cond_level].values())
+            for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())
         ]
         intersecting_position_tokens = sorted(intersecting_position_tokens)
 
@@ -524,7 +529,8 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
                         [cond_modified_counts, cond_unmodified_counts],
                     ]
                 )
-                test_results = dmode_obj.fisher_exact_test(
+                test_results = fisher_exact_test(
+                    dmode_obj=dmode_obj,
                     table=fisher_exact_test_table,
                     id=position_token,
                     ref_level=ref_level,
@@ -551,10 +557,11 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
                     )
                     treatment.append(cond_level)
 
-                test_results = dmode_obj.logReg(
-                    counts_modified,
-                    counts_unmodified,
-                    treatment,
+                test_results = logReg(
+                    dmode_obj=dmode_obj,
+                    counts_modified_sites = counts_modified,
+                    counts_unmodified_sites = counts_unmodified,
+                    treatment = treatment,
                     vars_df=pd.DataFrame(),
                     id=position_token,
                     ref_level=ref_level,
@@ -576,21 +583,21 @@ def Diff_mod_expression(dmode_obj, correction_method="SLIM", output_folder=""):
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
-            output_df["padj"] = dmode_obj.SLIMfunc(output_df["pvalue"])
+            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"])
         if correction_method == "bh":
-            output_df["padj"] = dmode_obj.benjamini_hochberg(output_df["pvalue"])
+            output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
-    dmode_obj.comparisons_dict = comparisons_dict
+    dmode_obj.diff_gene_mod_comparisons_dict = comparisons_dict
     if output_folder != "":
         os.makedirs(output_folder, exist_ok=True)
         for comparison in comparisons_dict.keys():
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            dmode_obj.comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_mod.tsv",sep="\t",index=False)
-    return dmode_obj.comparisons_dict
+            dmode_obj.diff_gene_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_gene_mod.tsv",sep="\t",index=False)
+    return dmode_obj.diff_gene_mod_comparisons_dict
 
 
-def Extract_significant_positions(
+def diff_gene_mod_cond_extract_significant_positions(
     dmode_obj, ref_level:str, cond_level:str, alpha:float = 0.05, chr:str="", output_folder:str=""
 ):
     """
@@ -630,7 +637,7 @@ def Extract_significant_positions(
     - This creates a BED-like format suitable for genomic analysis tools
     """
     if chr == "":
-        filtered_df = dmode_obj.comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
         filtered_df = filtered_df[(filtered_df["padj"] < alpha)]
         # Create BED DataFrame
         bed_df = pd.DataFrame(
@@ -640,10 +647,10 @@ def Extract_significant_positions(
             comparison = f"{ref_level}_VS_{cond_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
         return bed_df
     else:
-        filtered_df = dmode_obj.comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
         filtered_df = filtered_df[
             (filtered_df["padj"] < alpha) & (filtered_df["chrom"] == chr)
         ]
@@ -655,10 +662,10 @@ def Extract_significant_positions(
             comparison = f"{ref_level}_VS_{cond_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
         return bed_df
 
-def Extract_significant_genes(
+def diff_gene_mod_cond_extract_significant_genes(
     dmode_obj, gtf_df:pd.DataFrame, ref_level, cond_level, alpha: float = 0.05, genes_only:bool=True, output_folder:str=""
 ):
     """
@@ -706,7 +713,7 @@ def Extract_significant_genes(
     The GTF file should contain gene annotations with gene_id and gene_name
     attributes in the standard GTF format.
     """
-    filtered_df = dmode_obj.comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+    filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
     filtered_df = filtered_df[
         ["chrom", "start", "end", "strand", "mod_type"]
     ]
@@ -714,14 +721,14 @@ def Extract_significant_genes(
     
     significant_genes_list = []
     #Find all intersecting genes between differentially modified sites and genes in gtf file
-    for index,row in tqdm(filtered_df.iterrows(), total=filtered_df.shape[0]):
-        temp_gtf_df = gtf_df[(gtf_df['seqname'] == row["chrom"]) & (gtf_df['start'] <= int(row["start"])) & (gtf_df['end'] >= int(row["end"])) & (gtf_df['strand'] == row["strand"])]
+    for chrom_i,start_i,end_i,strand_i,mod_type_i in tqdm(zip(filtered_df["chrom"],filtered_df["start"],filtered_df["end"],filtered_df["strand"],filtered_df["mod_type"]), total=filtered_df.shape[0]):
+        temp_gtf_df = gtf_df[(gtf_df['seqname'] == chrom_i) & (gtf_df['start'] <= int(start_i)) & (gtf_df['end'] >= int(end_i)) & (gtf_df['strand'] == strand_i)]
         if isinstance(temp_gtf_df, pd.Series):
-            list_element = {"chrom":row["chrom"],"start":row["start"],"end":row["end"],"strand":row["strand"],"mod_type":row["mod_type"],"gene_id":gtf_df["gene_id"],"gene_name":gtf_df["gene_name"]}
+            list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"gene_id":gtf_df["gene_id"],"gene_name":gtf_df["gene_name"]}
             significant_genes_list.append(list_element)
         else:
-            for index2,row2 in temp_gtf_df.iterrows():
-                list_element = {"chrom":row["chrom"],"start":row["start"],"end":row["end"],"strand":row["strand"],"mod_type":row["mod_type"],"gene_id":row2["gene_id"],"gene_name":row2["gene_name"]}
+            for gene_id_j,gene_name_j in zip(temp_gtf_df["gene_id"],temp_gtf_df["gene_name"]):
+                list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"gene_id":gene_id_j,"gene_name":gene_name_j}
                 significant_genes_list.append(list_element)
     
     #Create dataframe of extracted combinations
@@ -732,13 +739,14 @@ def Extract_significant_genes(
         comparison = f"{ref_level}_VS_{cond_level}"
         os.makedirs(output_folder, exist_ok=True)
         os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_mod_genes.tsv",sep="\t",index=False)
+        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_gene_mod_genes.tsv",sep="\t",index=False)
     return significant_genes_df
+
 
 
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
 
-def Generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float):
+def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float):
     """
     Generate multi-panel volcano plots showing differential modification across chromosomes.
     
@@ -794,42 +802,46 @@ def Generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:floa
 
     for i in range(number_of_chromosomes):
         ax = axes[i]
-        Final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == Chr_names[i]]
+        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == Chr_names[i]]
 
         # Create masks
-        blue_mask = (Final_analysis_df['mod_freq_diff'] <= -4) & (Final_analysis_df['padj'] < alpha)
-        red_mask = (Final_analysis_df['mod_freq_diff'] >= 4) & (Final_analysis_df['padj'] < alpha)
+        blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
+        red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
         gray_mask = ~(blue_mask | red_mask)
 
         # Plot gray points
         ax.scatter(
-            Final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
-            Final_analysis_df.loc[gray_mask, 'neg_log_p'],
+            final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
+            final_analysis_df.loc[gray_mask, 'neg_log_p'],
             color='gray', alpha=0.5, label='Not significant'
         )
 
         # Plot blue points
         ax.scatter(
-            Final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
-            Final_analysis_df.loc[blue_mask, 'neg_log_p'],
+            final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
+            final_analysis_df.loc[blue_mask, 'neg_log_p'],
             color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
         )
 
         # Annotate blue points
-        for idx, row in Final_analysis_df[blue_mask].iterrows():
-            ax.text(row['mod_freq_diff'], row['neg_log_p'], str(row['positions']), 
+        for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
+                                                            final_analysis_df[blue_mask]["neg_log_p"],
+                                                            final_analysis_df[blue_mask]["positions"]):
+            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
                     fontsize=6, color='blue', ha='center', va='bottom')
 
         # Plot red points
         ax.scatter(
-            Final_analysis_df.loc[red_mask, 'mod_freq_diff'],
-            Final_analysis_df.loc[red_mask, 'neg_log_p'],
+            final_analysis_df.loc[red_mask, 'mod_freq_diff'],
+            final_analysis_df.loc[red_mask, 'neg_log_p'],
             color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
         )
 
-        # Annotate red points
-        for idx, row in Final_analysis_df[red_mask].iterrows():
-            ax.text(row['mod_freq_diff'], row['neg_log_p'], str(row['positions']), 
+        # Annotate red points          
+        for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
+                                                            final_analysis_df[red_mask]["neg_log_p"],
+                                                            final_analysis_df[red_mask]["positions"]):
+            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
                     fontsize=6, color='red', ha='center', va='bottom')
 
         # Decorations
@@ -852,7 +864,7 @@ def Generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:floa
 
 
     
-def Generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
+def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
     """
     Generate a single volcano plot for one chromosome or all chromosomes combined.
     
@@ -898,45 +910,477 @@ def Generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:f
     fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
     ax = ax1
     if chr != "":
-        Final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
+        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
     else:
-        Final_analysis_df = Data_analyzed
+        final_analysis_df = Data_analyzed
     
     # Create masks
-    blue_mask = (Final_analysis_df['mod_freq_diff'] <= -4) & (Final_analysis_df['padj'] < alpha)
-    red_mask = (Final_analysis_df['mod_freq_diff'] >= 4) & (Final_analysis_df['padj'] < alpha)
+    blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
+    red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
     gray_mask = ~(blue_mask | red_mask)
 
     # Plot gray points
     ax.scatter(
-        Final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
-        Final_analysis_df.loc[gray_mask, 'neg_log_p'],
+        final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[gray_mask, 'neg_log_p'],
         color='gray', alpha=0.5, label='Not significant'
     )
 
     # Plot blue points
     ax.scatter(
-        Final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
-        Final_analysis_df.loc[blue_mask, 'neg_log_p'],
+        final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[blue_mask, 'neg_log_p'],
         color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
     )
 
     # Annotate blue points
-    for idx, row in Final_analysis_df[blue_mask].iterrows():
-        ax.text(row['mod_freq_diff'], row['neg_log_p'], str(row['positions']), 
-                fontsize=6, color='blue', ha='center', va='bottom')
+    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
+                                                            final_analysis_df[blue_mask]["neg_log_p"],
+                                                            final_analysis_df[blue_mask]["positions"]):
+            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
+            fontsize=6, color='blue', ha='center', va='bottom')
 
     # Plot red points
     ax.scatter(
-        Final_analysis_df.loc[red_mask, 'mod_freq_diff'],
-        Final_analysis_df.loc[red_mask, 'neg_log_p'],
+        final_analysis_df.loc[red_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[red_mask, 'neg_log_p'],
         color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
     )
 
     # Annotate red points
-    for idx, row in Final_analysis_df[red_mask].iterrows():
-        ax.text(row['mod_freq_diff'], row['neg_log_p'], str(row['positions']), 
-                fontsize=6, color='red', ha='center', va='bottom')
+    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
+                                                    final_analysis_df[red_mask]["neg_log_p"],
+                                                    final_analysis_df[red_mask]["positions"]):
+        ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
+        fontsize=6, color='blue', ha='center', va='bottom')
+
+    # Decorations
+    ax.set_xlabel('modification frequency difference (%)', fontsize=8)
+    ax.set_ylabel('-log10(p-adjusted)', fontsize=8)
+    ax.set_title(chr, fontsize=10)
+    ax.axhline(y=1.29, color='black', linestyle='--', linewidth=1)
+    ax.axvline(x=4, color='black', linestyle='--', linewidth=1)
+    ax.axvline(x=-4, color='black', linestyle='--', linewidth=1)
+    ax.grid(True)
+    ax.set_xlim(-100, 100)
+
+    # Optional: add legend only for the first subplot
+    ax.legend(fontsize=6)
+
+    plt.tight_layout()
+    return fig
+
+
+
+
+### Transcriptome based differential modification analysis ###
+
+def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_folder=""):
+    """
+    Perform differential modification analysis between all specified comparisons.
+    
+    This is the main analysis method that compares modification levels between
+    reference and condition groups for all overlapping genomic positions.
+    Statistical testing is performed using either Fisher's exact test (for 
+    single replicates) or logistic regression (for multiple replicates).
+    
+    Parameters
+    ----------
+    correction_method : {"SLIM", "bh"}, default "SLIM"
+        Method for multiple testing correction:
+        - "SLIM" : Use SLIM method for FDR control
+        - "bh" : Use Benjamini-Hochberg correction
+    output_folder : str, default ""
+        Directory path to save results. If empty, no files are written.
+        
+    Returns
+    -------
+    dict
+        Dictionary mapping comparison names (format: "ref_VS_cond") to 
+        pandas DataFrames containing:
+        - Genomic coordinates (chrom, start, end, strand, mod_type)
+        - Statistical test results (pvalue, padj, mod_freq_diff)
+        - Condition-specific modification frequencies
+        - Negative log10 adjusted p-values for visualization
+        
+    Notes
+    -----
+    - Only positions present in ALL samples of both conditions are analyzed
+    - For single replicates per condition: Fisher's exact test is used
+    - For multiple replicates: Logistic regression with binomial GLM is used
+    - Results are saved as tab-separated files if output_folder is specified
+    - Progress is shown with tqdm progress bars
+    
+    The method updates dmode_obj.diff_transcript_mod_comparisons_dict with results.
+    """
+    comparisons_dict = {}
+    base_modification_type_dict={
+        "a":"m6A",
+        "69426": "Am",
+        "17596": "Ino",
+        "17802": "psU",
+        "19227": "Um",
+        "19229": "Gm",
+        "19228": "Cm",
+        "m": "m5C"
+    }
+    for idx, (ref_level, cond_level) in enumerate(dmode_obj.diff_transcript_mod_comparisons):
+        print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_transcript_mod_comparisons)} ###")
+        print(f"### {ref_level} vs {cond_level} ###")
+        output_df = pd.DataFrame()
+        reference_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values())]
+        condition_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())]
+        # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
+        intersection_lists = []
+        for df_element in reference_dfs + condition_dfs:
+            intersection_lists.append(df_element["position_token"])
+        intersecting_position_tokens = set(intersection_lists[0]).intersection(
+            *intersection_lists[1:]
+        )
+
+        def filter_and_sort(df, intersecting_positions):
+            df = df[df["position_token"].isin(intersecting_positions)]
+            df = df.sort_values(by="position_token", ascending=True)
+            return df
+
+        reference_dfs = [
+            filter_and_sort(df, intersecting_position_tokens)
+            for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values())
+        ]
+        condition_dfs = [
+            filter_and_sort(df, intersecting_position_tokens)
+            for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())
+        ]
+        intersecting_position_tokens = sorted(intersecting_position_tokens)
+
+        results_list = []
+        for idx, position_token in tqdm(
+            enumerate(intersecting_position_tokens),
+            total=len(intersecting_position_tokens),
+        ):
+            if len(reference_dfs) == 1 and len(condition_dfs) == 1:
+                ref_temp_df = reference_dfs[0].iloc[idx, :].to_dict()
+                cond_temp_df = condition_dfs[0].iloc[idx, :].to_dict()
+                ref_modified_counts = ref_temp_df["Nmod"]
+                ref_unmodifed_counts = (
+                    ref_temp_df["Nvalid_cov"] - ref_temp_df["Nmod"]
+                )
+                cond_modified_counts = cond_temp_df["Nmod"]
+                cond_unmodified_counts = (
+                    cond_temp_df["Nvalid_cov"] - cond_temp_df["Nmod"]
+                )
+                fisher_exact_test_table = np.array(
+                    [
+                        [ref_modified_counts, ref_unmodifed_counts],
+                        [cond_modified_counts, cond_unmodified_counts],
+                    ]
+                )
+                test_results = fisher_exact_test(
+                    dmode_obj=dmode_obj,
+                    table=fisher_exact_test_table,
+                    id=position_token,
+                    ref_level=ref_level,
+                    cond_level=cond_level,
+                )
+                test_results["positions"] = position_token
+            else:
+                counts_modified = []
+                counts_unmodified = []
+                treatment = []
+                for reference_df in reference_dfs:
+                    ref_temp_df = reference_df.iloc[idx, :].to_dict()
+                    counts_modified.append(ref_temp_df["Nmod"])
+                    counts_unmodified.append(
+                        ref_temp_df["Nvalid_cov"] - ref_temp_df["Nmod"]
+                    )
+                    treatment.append(ref_level)
+
+                for condition_df in condition_dfs:
+                    cond_temp_df = condition_df.iloc[idx, :].to_dict()
+                    counts_modified.append(cond_temp_df["Nmod"])
+                    counts_unmodified.append(
+                        (cond_temp_df["Nvalid_cov"] - cond_temp_df["Nmod"])
+                    )
+                    treatment.append(cond_level)
+
+                test_results = logReg(
+                    dmode_obj=dmode_obj,
+                    counts_modified_sites = counts_modified,
+                    counts_unmodified_sites = counts_unmodified,
+                    treatment = treatment,
+                    vars_df=pd.DataFrame(),
+                    id=position_token,
+                    ref_level=ref_level,
+                    cond_level=cond_level
+                )
+                test_results["positions"] = position_token
+
+            token_split = position_token.split(":")
+            test_results["chrom"] = token_split[0]
+            test_results["start"] = token_split[1]
+            test_results["end"] = token_split[2]
+            test_results["strand"] = token_split[3]
+            try:
+                test_results["mod_type"] = base_modification_type_dict[str(token_split[4])]
+                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{base_modification_type_dict[str(token_split[4])]}"
+            except KeyError:
+                test_results["mod_type"] = str(token_split[4])
+                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{token_split[4]}"
+            results_list.append(test_results)
+        output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
+        if correction_method == "SLIM":
+            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"])
+        if correction_method == "bh":
+            output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
+        output_df["neg_log_p"] = -np.log10(output_df["padj"])
+        comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
+    dmode_obj.diff_transcript_mod_comparisons_dict = comparisons_dict
+    if output_folder != "":
+        os.makedirs(output_folder, exist_ok=True)
+        for comparison in comparisons_dict.keys():
+            os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
+            dmode_obj.diff_transcript_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_transcript_mod.tsv",sep="\t",index=False)
+    return dmode_obj.diff_transcript_mod_comparisons_dict
+
+
+def diff_transcript_mod_cond_extract_significant_positions(
+    dmode_obj, ref_level:str, cond_level:str, alpha:float = 0.05, chr:str="", output_folder:str=""
+):
+    """
+    Extract genomic positions with significant differential modification.
+    
+    This method filters the results from differential modification analysis
+    to identify positions that meet the statistical significance threshold.
+    
+    Parameters
+    ----------
+    ref_level : str
+        Name of the reference condition level.
+    cond_level : str
+        Name of the comparison condition level.
+    alpha : float, default 0.05
+        Significance threshold for adjusted p-values.
+    chr : str, default ""
+        Specific chromosome to filter for. If empty, all chromosomes included.
+    output_folder : str, default ""
+        Directory path to save results. If empty, no files are written.
+        
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame containing significant positions with columns:
+        - chrom : chromosome name
+        - start : start position
+        - end : end position  
+        - strand : strand information
+        - mod_type : modification type
+        
+    Notes
+    -----
+    - Positions are filtered based on padj < alpha
+    - Results can be optionally filtered by chromosome
+    - Output is saved as tab-separated file if output_folder is specified
+    - This creates a BED-like format suitable for genomic analysis tools
+    """
+    if chr == "":
+        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = filtered_df[(filtered_df["padj"] < alpha)]
+        # Create BED DataFrame
+        bed_df = pd.DataFrame(
+            filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
+        )
+        if output_folder != "":
+            comparison = f"{ref_level}_VS_{cond_level}"
+            os.makedirs(output_folder, exist_ok=True)
+            os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
+        return bed_df
+    else:
+        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = filtered_df[
+            (filtered_df["padj"] < alpha) & (filtered_df["chrom"] == chr)
+        ]
+        # Create BED DataFrame
+        bed_df = pd.DataFrame(
+            filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
+        )
+        if output_folder != "":
+            comparison = f"{ref_level}_VS_{cond_level}"
+            os.makedirs(output_folder, exist_ok=True)
+            os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
+        return bed_df
+
+def diff_transcript_mod_cond_extract_significant_transcripts(
+    dmode_obj, gtf_df:pd.DataFrame, ref_level, cond_level, alpha: float = 0.05, genes_only:bool=True, output_folder:str=""
+):
+    """
+    Identify genes containing significantly differentially modified positions.
+    
+    This method intersects significantly modified genomic positions with gene
+    annotations from a GTF file to identify genes that may be affected by
+    differential modification.
+    
+    Parameters
+    ----------
+    gtf_file : str
+        Path to GTF annotation file containing gene coordinates.
+    ref_level : str
+        Name of the reference condition level.
+    cond_level : str
+        Name of the comparison condition level.
+    alpha : float, default 0.05
+        Significance threshold for adjusted p-values.
+    genes_only : bool, default True
+        Whether to return only gene-level information (currently not implemented).
+    output_folder : str, default ""
+        Directory path to save results. If empty, no files are written.
+        
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame containing genes with significant modifications:
+        - gene_name : gene symbol/name
+        - gene_id : gene identifier
+        - chrom : chromosome name
+        - start : modification start position
+        - end : modification end position
+        - strand : strand information
+        - mod_type : modification type
+        
+    Notes
+    -----
+    - Uses genomic overlap to match modification positions to genes
+    - Requires strand-specific matching between modifications and genes
+    - Multiple modifications per gene will result in multiple rows
+    - Progress is shown with tqdm progress bar
+    - Results saved as tab-separated file if output_folder is specified
+    
+    The GTF file should contain gene annotations with gene_id and gene_name
+    attributes in the standard GTF format.
+    """
+    filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+    filtered_df = filtered_df[
+        ["chrom", "start", "end", "strand", "mod_type"]
+    ]
+
+    
+    significant_genes_list = []
+    #Find all intersecting genes between differentially modified sites and genes in gtf file
+    for chrom_i,start_i,end_i,strand_i,mod_type_i in tqdm(zip(filtered_df["chrom"],filtered_df["start"],filtered_df["end"],filtered_df["strand"],filtered_df["mod_type"]), total=filtered_df.shape[0]):
+        temp_gtf_df = gtf_df[(gtf_df['seqname'] == chrom_i) & (gtf_df['start'] <= int(start_i)) & (gtf_df['end'] >= int(end_i)) & (gtf_df['strand'] == strand_i)]
+        if isinstance(temp_gtf_df, pd.Series):
+            list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":gtf_df["transcript_id"],"transcript_name":gtf_df["transcript_name"],"gene_name":gtf_df["gene_name"]}
+            significant_genes_list.append(list_element)
+        else:
+            for transcript_id_j,transcript_name_j,gene_id_j,gene_name_j in zip(temp_gtf_df["transcript_id"],temp_gtf_df["transcript_name"],temp_gtf_df["gene_id"],temp_gtf_df["gene_name"]):
+                list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":transcript_id_j,"transcript_name":transcript_name_j,"gene_id":gene_id_j,"gene_name":gene_name_j}
+                significant_genes_list.append(list_element)
+    
+    #Create dataframe of extracted combinations
+    significant_genes_df = pd.DataFrame(significant_genes_list)
+    significant_genes_df = significant_genes_df[["transcript_id","transcript_name","gene_name","gene_id","chrom","start","end","strand","mod_type"]]
+    #Write dataframe
+    if output_folder != "":
+        comparison = f"{ref_level}_VS_{cond_level}"
+        os.makedirs(output_folder, exist_ok=True)
+        os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
+        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_transcript_mod_genes.tsv",sep="\t",index=False)
+    return significant_genes_df
+
+
+
+# //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
+    
+def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
+    """
+    Generate a single volcano plot for one chromosome or all chromosomes combined.
+    
+    This function creates a volcano plot showing the relationship between modification
+    frequency difference and statistical significance, with optional chromosome filtering.
+    
+    Parameters
+    ----------
+    chr : str
+        Chromosome name to plot (e.g., 'chr1'). If empty string, plots all chromosomes.
+    Data_analyzed : pandas.DataFrame
+        DataFrame containing differential modification analysis results with columns:
+        - 'chr': name of the gene of interest
+        - 'mod_freq_diff': modification frequency difference (%)
+        - 'padj': adjusted p-values
+        - 'neg_log_p': negative log10 of adjusted p-values
+        - 'positions': genomic position identifiers
+    alpha : float
+        Significance threshold for adjusted p-values (e.g., 0.05).
+        
+    Returns
+    -------
+    matplotlib.figure.Figure
+        Figure object containing the volcano plot.
+        
+    Notes
+    -----
+    - Creates a single 8x10 inch figure
+    - Color coding:
+        - Gray: not significant or effect size < 4%
+        - Blue: significant decrease (< -4% and padj < alpha)
+        - Red: significant increase (> +4% and padj < alpha)
+    - Includes position annotations for significant points (fontsize=6)
+    - Reference lines:
+        - Horizontal at -log10(p) = 1.29 (p ≈ 0.05)
+        - Vertical at ±4% modification difference
+    - X-axis range: -100% to +100%
+    - Includes legend and grid for better readability
+    
+    This function is useful for detailed examination of individual chromosomes
+    or creating publication-quality figures of specific genomic regions.
+    """
+    fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
+    ax = ax1
+    if chr != "":
+        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
+    else:
+        final_analysis_df = Data_analyzed
+    
+    # Create masks
+    blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
+    red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
+    gray_mask = ~(blue_mask | red_mask)
+
+    # Plot gray points
+    ax.scatter(
+        final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[gray_mask, 'neg_log_p'],
+        color='gray', alpha=0.5, label='Not significant'
+    )
+
+    # Plot blue points
+    ax.scatter(
+        final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[blue_mask, 'neg_log_p'],
+        color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
+    )
+
+    # Annotate blue points
+    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
+                                                            final_analysis_df[blue_mask]["neg_log_p"],
+                                                            final_analysis_df[blue_mask]["positions"]):
+            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
+            fontsize=6, color='blue', ha='center', va='bottom')
+
+    # Plot red points
+    ax.scatter(
+        final_analysis_df.loc[red_mask, 'mod_freq_diff'],
+        final_analysis_df.loc[red_mask, 'neg_log_p'],
+        color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
+    )
+
+    # Annotate red points
+    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
+                                                    final_analysis_df[red_mask]["neg_log_p"],
+                                                    final_analysis_df[red_mask]["positions"]):
+        ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
+        fontsize=6, color='blue', ha='center', va='bottom')
 
     # Decorations
     ax.set_xlabel('modification frequency difference (%)', fontsize=8)

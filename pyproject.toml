@@ -16,7 +16,8 @@ dependencies = [
     "scikit-learn",
     "formulaic-contrasts",
     "pydeseq2",
-    "umap-learn"
+    "umap-learn",
+    "seaborn"
 ]
 
 

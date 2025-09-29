@@ -9,6 +9,39 @@ import statsmodels.api as sm
 from scipy.stats import f, chi2, rankdata
 from tqdm import tqdm
 import os
-from dmode.utility import Generate_volcano_plots, Generate_volcano_plot_single_chr, Convert_bed_to_df, gtf_to_df
+from dmode.differential_modification_analysis import (diff_gene_mod_cond_extract_significant_positions,
+                                                    diff_gene_mod_cond_extract_significant_genes,
+                                                    diff_gene_mod_cond_generate_volcano_plots,
+                                                    diff_gene_mod_cond_generate_volcano_plot_single_chr,
+                                                    diff_gene_mod_cond_extraction,
+                                                    diff_transcript_mod_cond_extract_significant_positions,
+                                                    diff_transcript_mod_cond_extract_significant_transcripts,
+                                                    diff_transcript_mod_cond_generate_volcano_plot_single_chr,
+                                                    diff_transcript_mod_cond_extraction,
+                                                    logReg,
+                                                    SLIMfunc,
+                                                    benjamini_hochberg,
+                                                    fisher_exact_test,
+                                                    
+)
+from dmode.differential_expression_analysis import (merge_single_sample_feature_count_tables,
+                                                    merge_single_sample_salmon_count_tables,
+                                                    prepare_deseq_dataset,
+                                                    diff_exp_analysis,
+                                                    diff_exp_volcano_plot,
+                                                    diff_exp_heatmap_all_conditions,
+                                                    diff_exp_ma_plot,
+                                                    diff_exp_heatmap_pairwise,
+                                                    diff_exp_sample_to_sample_plot
+)
+
+from dmode.base_stats import (generate_PCA_Plot,
+                              generate_UMAP_plot,
+                              generate_modsite_barplot,
+                              generate_modification_distribution_plot,
+                              generate_modification_violin_plot,
+                              barplot_intersections_database)
+
+from dmode.utility import convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
 import argparse

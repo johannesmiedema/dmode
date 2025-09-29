@@ -14,127 +14,70 @@ from dmode import (
     chi2,
     rankdata,
     tqdm,
-    Convert_bed_to_df,
+    convert_bed_to_df,
     DmodE,
     argparse,
-    Generate_volcano_plots,
-    Generate_volcano_plot_single_chr,
-    gtf_to_df
+    logReg,
+    SLIMfunc,
+    benjamini_hochberg,
+    fisher_exact_test,
+    diff_gene_mod_cond_extract_significant_positions,
+    diff_gene_mod_cond_extract_significant_genes,
+    diff_gene_mod_cond_generate_volcano_plots,
+    diff_gene_mod_cond_generate_volcano_plot_single_chr,
+    diff_gene_mod_cond_extraction,
+    diff_transcript_mod_cond_extract_significant_positions,
+    diff_transcript_mod_cond_extract_significant_transcripts,
+    diff_transcript_mod_cond_generate_volcano_plot_single_chr,
+    diff_transcript_mod_cond_extraction,
+    gtf_to_df,
+    merge_single_sample_feature_count_tables,
+    merge_single_sample_salmon_count_tables,
+    prepare_deseq_dataset,
+    diff_exp_analysis,
+    diff_exp_volcano_plot,
+    diff_exp_heatmap_all_conditions,
+    diff_exp_ma_plot,
+    diff_exp_heatmap_pairwise,
+    diff_exp_sample_to_sample_plot,
+    generate_PCA_Plot,
+    generate_UMAP_plot,
+    generate_modsite_barplot,
+    generate_modification_distribution_plot,
+    generate_modification_violin_plot,
+    barplot_intersections_database
 )
 import logging
 logging.getLogger().setLevel(logging.WARNING)
 
-def fundamental_analysis(args):
+
+
+### Functions for gene based differential modification analysis between conditions ###
+def diff_gene_mod_fundamental_analysis(args):
     print("### Extract differential modification sites ###")
     if args.metadata != "":
-        DmodE_object = DmodE(
-            metadata=args.metadata, reference_levels=args.reference_levels
-        )
-        DmodE_object.Preprocess_Data(args.minimum_coverage, args.minimum_mod_frequency)
-        DmodE_object.Diff_mod_expression(output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        DmodE_object = DmodE()
+        DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     elif args.data_files != [] and args.conditions != []:
-        DmodE_object = DmodE(
-            data_files=args.data_files,conditions=args.conditions, reference_levels=args.reference_levels
-        )
-        DmodE_object.Preprocess_Data(args.minimum_coverage, args.minimum_mod_frequency)
-        DmodE_object.Diff_mod_expression(output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        DmodE_object = DmodE()
+        DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
 
-def analysis_command(args):
-    DmodE_object = fundamental_analysis(args)
-
-
-def volcano_plot_command(args):
-    DmodE_object = fundamental_analysis(args)
-    print("### Generate volcano plot ###")
-    for comparison in DmodE_object.comparisons_dict.keys():
-        if args.chrom == "":
-            fig1 = Generate_volcano_plot_single_chr(
-                "", DmodE_object.comparisons_dict[comparison], alpha=args.alpha
-            )
-            fig2 = Generate_volcano_plots(
-                DmodE_object.chr_names,
-                DmodE_object.comparisons_dict[comparison],
-                alpha=args.alpha,
-            )
-
-            if args.output_folder != "":
-                os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
-                fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
-                )
-                fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
-                )
-        else:
-            fig1 = Generate_volcano_plot_single_chr(
-                args.chrom, DmodE_object.comparisons_dict[comparison], alpha=args.alpha
-            )
-            if args.output_folder != "":
-                os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
-                fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png"
-                )
-
-
-def position_extraction_command(args):
-    DmodE_object = fundamental_analysis(args)
-    print("### Collect significant differentially modified positions ###")
-    for comparison in DmodE_object.comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
-        if args.chrom == "":
-            DmodE_object.Extract_significant_positions(
-                ref_level=ref_level,
-                cond_level=cond_level,
-                alpha=args.alpha,
-                chr="",
-                output_folder=args.output_folder,
-            )
-        else:
-            DmodE_object.Extract_significant_positions(
-                ref_level=ref_level,
-                cond_level=cond_level,
-                alpha=args.alpha,
-                chr=args.chrom,
-                output_folder=args.output_folder,
-            )
-
-
-def gene_extraction_command(args):
-    DmodE_object = fundamental_analysis(args)
-    print("### Associate gene ids to significant differentially modified positions ###")
-    gtf_df = gtf_to_df(args.gtf_file)
-    for comparison in DmodE_object.comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
-        DmodE_object.Extract_significant_genes(
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=ref_level,
-            cond_level=cond_level,
-            alpha=args.alpha,
-            genes_only=True,
-            output_folder=args.output_folder,
-        )
-
-
-def all_command(args):
-    DmodE_object = fundamental_analysis(args)
+def differential_gene_modification_condition_comparison(args):
+    DmodE_object = diff_gene_mod_fundamental_analysis(args)
     print("### Generate volcano plots ###")
-    print(DmodE_object.comparisons_dict.keys())
-    for comparison in DmodE_object.comparisons_dict.keys():
-        print(args.output_folder)
+    for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
-            fig1 = Generate_volcano_plot_single_chr(
-                "", DmodE_object.comparisons_dict[comparison], alpha=args.alpha
+            fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
             )
-            fig2 = Generate_volcano_plots(
-                DmodE_object.chr_names,
-                DmodE_object.comparisons_dict[comparison],
+            fig2 = diff_gene_mod_cond_generate_volcano_plots(
+                DmodE_object.diff_gene_mod_chr_names,
+                DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                 alpha=args.alpha,
             )
 
@@ -148,8 +91,8 @@ def all_command(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
                 )
         else:
-            fig1 = Generate_volcano_plot_single_chr(
-                args.chrom, DmodE_object.comparisons_dict[comparison], alpha=args.alpha
+            fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -158,11 +101,12 @@ def all_command(args):
                     f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png"
                 )
     print("### Collect significant differentially modified positions ###")
-    for comparison in DmodE_object.comparisons_dict.keys():
+    for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         ref_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
-            DmodE_object.Extract_significant_positions(
+            diff_gene_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
                 ref_level=ref_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
@@ -170,7 +114,8 @@ def all_command(args):
                 output_folder=args.output_folder,
             )
         else:
-            DmodE_object.Extract_significant_positions(
+            diff_gene_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
                 ref_level=ref_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
@@ -179,10 +124,12 @@ def all_command(args):
             )
     print("### Associate gene ids to significant differentially modified positions ###")
     gtf_df = gtf_to_df(args.gtf_file)
-    for comparison in DmodE_object.comparisons_dict.keys():
+    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
+    for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         ref_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
-        DmodE_object.Extract_significant_genes(
+        diff_gene_mod_cond_extract_significant_genes(
+            dmode_obj=DmodE_object,
             gtf_df=pd.DataFrame(gtf_df),
             ref_level=ref_level,
             cond_level=cond_level,
@@ -190,6 +137,134 @@ def all_command(args):
             genes_only=True,
             output_folder=args.output_folder,
         )
+
+
+### Functions for transcript based differential modification analysis between conditions ###
+def diff_transcript_mod_fundamental_analysis(args):
+    print("### Extract differential modification sites ###")
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+    elif args.data_files != [] and args.conditions != []:
+        DmodE_object = DmodE()
+        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+    else:
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+    return DmodE_object
+
+def differential_transcript_modification_condition_comparison(args):
+    DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+    print("### Generate volcano plots ###")
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        if args.chrom == "":
+            fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+            )
+            if args.output_folder != "":
+                os.makedirs(args.output_folder, exist_ok=True)
+                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
+                fig1.savefig(
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
+                )
+    print("### Collect significant differentially modified positions ###")
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        ref_level = comparison.split("_VS_")[0]
+        cond_level = comparison.split("_VS_")[1]
+        if args.chrom == "":
+            diff_transcript_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
+                ref_level=ref_level,
+                cond_level=cond_level,
+                alpha=args.alpha,
+                chr="",
+                output_folder=args.output_folder,
+            )
+        else:
+            diff_transcript_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
+                ref_level=ref_level,
+                cond_level=cond_level,
+                alpha=args.alpha,
+                chr=args.chrom,
+                output_folder=args.output_folder,
+            )
+    print("### Associate gene ids to significant differentially modified positions ###")
+    gtf_df = gtf_to_df(args.gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        ref_level = comparison.split("_VS_")[0]
+        cond_level = comparison.split("_VS_")[1]
+        diff_transcript_mod_cond_extract_significant_transcripts(
+            dmode_obj=DmodE_object,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=ref_level,
+            cond_level=cond_level,
+            alpha=args.alpha,
+            genes_only=True,
+            output_folder=args.output_folder,
+        )
+
+def initialize_gene_expression_analysis(args):
+    DmodE_object = DmodE()
+    counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.ref_level, output_folder = args.output_folder)
+    return DmodE_object, counts_df, condition_dict
+
+### Functions for differential gene expression analysis between conditions ###
+def differential_gene_expression_analysis(args):
+    DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
+    for reference in np.unique(args.ref_level):
+        for condition in np.unique(args.conditions):
+            if condition != reference:
+                print(condition, reference)
+                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
+                result_df_temp = pd.DataFrame(result_df)
+                diff_exp_volcano_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                diff_exp_ma_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
+                diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "genome")
+
+                
+def initialize_transcript_expression_analysis(args):
+    DmodE_object = DmodE()
+    counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.ref_level, output_folder = args.output_folder)
+    return DmodE_object, counts_df, condition_dict
+
+### Functions for differential transcript expression analysis between conditions ###
+def differential_transcript_expression_analysis(args):
+    Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
+    for reference in np.unique(args.ref_level):
+        for condition in np.unique(args.conditions):
+            if condition != reference:
+                print(condition, reference)
+                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
+                diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
+                diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "transcriptome")
+
+
+def basic_statistics(args):
+    DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    ### determine possible modification types in all samples which have been preprocessed by condition
+    present_modifications = []
+    for df_list in DmodE_object.diff_gene_mod_dataframe_condition_dict.values():
+        for df in list(df_list.values()):
+            present_modifications.append(list(set(df['modified base code'].to_list())))
+    present_modifications = [x for xs in present_modifications for x in xs]
+    possible_modifications = list(set(present_modifications))
+    for possible_mod_code in possible_modifications:
+        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
+        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
+        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        if args.rmbase_database_file != "":
+            barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database={"a":"/home/johannes/human.hg38.m6A.result.col29.bed"},modification_code=possible_mod_code, output_folder=args.output_folder)    
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -198,437 +273,272 @@ def main():
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # Subcommand: analysis
-    analysis_parser = subparsers.add_parser("analysis", help="Analyse the dataset and retrieve unfiltered tables")
-    analysis_parser.add_argument(
-        "--metadata",
-        "-m",
-        dest="metadata",
-        type=str,
+    #### Parser for differential genome based modification analysis between conditions ####
+    diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_genome_modification_condition_comparison", help="Determines differential modification sites between conditions and generates volcano plots.")
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
         default=""
     )
-    analysis_parser.add_argument(
-        "--data-files",
-        "-d",
-        dest="data_files",
-        nargs="+",
-        type=str,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--data-files","-d",dest="data_files",nargs="+",type=str,
         help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
         default=[]
     )
-    analysis_parser.add_argument(
-        "--conditions",
-        "-c",
-        dest="conditions",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
         default=[]
     )
-    analysis_parser.add_argument(
-        "--reference_levels",
-        "-r",
-        dest="reference_levels",
-        nargs="+",
-        type=str,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         default=[]
     )
-    analysis_parser.add_argument(
-        "--coverage_filter",
-        "-f",
-        dest="minimum_coverage",
-        type=int,
-        help="Define a minimum coverage",
-        default=20,
-    )
-    analysis_parser.add_argument(
-        "--frequency_filter",
-        "-q",
-        dest="minimum_mod_frequency",
-        type=int,
-        help="Define a minimum modification frequency",
-        default=10,
-    )
-    analysis_parser.add_argument(
-        "--p_value_correction",
-        "-v",
-        dest="pvalue_correction",
-        type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
-    )
-    analysis_parser.add_argument(
-        "--output_folder",
-        "-o",
-        dest="output_folder",
-        type=str,
-        help="Path to output folder",
-        default="",
-    )
-    analysis_parser.set_defaults(func=analysis_command)
-
-    # Subcommand: plot volcano
-    volcano_parser = subparsers.add_parser(
-        "volcano_plot", help="Generate volcano plots for all or specific chromosomes"
-    )
-    volcano_parser.add_argument(
-        "--metadata",
-        "-m",
-        dest="metadata",
-        type=str,
-        help="Path to metadatafile carrying the columns File and Condition",
-        default=""
-    )
-    volcano_parser.add_argument(
-        "--data-files",
-        "-d",
-        dest="data_files",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
-        default=[]
-    )
-    volcano_parser.add_argument(
-        "--conditions",
-        "-c",
-        dest="conditions",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
-        default=[]
-    )
-    volcano_parser.add_argument(
-        "--reference_levels",
-        "-r",
-        dest="reference_levels",
-        nargs="+",
-        type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    volcano_parser.add_argument(
-        "--coverage_filter",
-        "-f",
-        dest="minimum_coverage",
-        type=int,
-        help="Define a minimum coverage",
-        default=20,
-    )
-    volcano_parser.add_argument(
-        "--frequency_filter",
-        "-q",
-        dest="minimum_mod_frequency",
-        type=int,
-        help="Define a minimum modification frequency",
-        default=10,
-    )
-    volcano_parser.add_argument(
-        "--p_value_correction",
-        "-v",
-        dest="pvalue_correction",
-        type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
-    )
-    volcano_parser.add_argument(
-        "--alpha",
-        "-a",
-        dest="alpha",
-        type=float,
-        help="Provide a thershold for statistical tests",
-        default=0.05,
-    )
-    volcano_parser.add_argument(
-        "--chromosome",
-        "-x",
-        dest="chrom",
-        type=str,
-        help="Provide a chromosome of interest occuring in your dataset.",
-        default=[]
-    )
-    volcano_parser.add_argument(
-        "--output_folder",
-        "-o",
-        dest="output_folder",
-        help="Path to output folder",
-        default="",
-    )
-    volcano_parser.set_defaults(func=volcano_plot_command)
-
-    # Subcommand: extract significant positions
-    pos_parser = subparsers.add_parser(
-        "position_extraction", help="Extract all genome positions of significant differentially modified sites"
-    )
-    pos_parser.add_argument(
-        "--metadata",
-        "-m",
-        dest="metadata",
-        type=str,
-        help="Path to metadatafile carrying the columns File and Condition",
-        default=""
-    )
-    pos_parser.add_argument(
-        "--data-files",
-        "-d",
-        dest="data_files",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
-        default=[]
-    )
-    pos_parser.add_argument(
-        "--conditions",
-        "-c",
-        dest="conditions",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
-        default=[]
-    )
-    pos_parser.add_argument(
-        "--reference_levels",
-        "-r",
-        dest="reference_levels",
-        nargs="+",
-        type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    pos_parser.add_argument(
-        "--coverage_filter",
-        "-f",
-        dest="minimum_coverage",
-        type=int,
-        help="Define a minimum coverage",
-        default=20,
-    )
-    pos_parser.add_argument(
-        "--frequency_filter",
-        "-q",
-        dest="minimum_mod_frequency",
-        type=int,
-        help="Define a minimum modification frequency",
-        default=10,
-    )
-    pos_parser.add_argument(
-        "--p_value_correction",
-        "-v",
-        dest="pvalue_correction",
-        type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
-    )
-    pos_parser.add_argument(
-        "--chromosome",
-        "-x",
-        dest="chrom",
-        type=str,
-        help="Provide a chromosome of interest occuring in your dataset.",
-        default=""
-    )
-    pos_parser.add_argument(
-        "--alpha",
-        "-a",
-        dest="alpha",
-        type=float,
-        help="Provide a thershold for statistical tests",
-        default=0.05,
-    )
-    pos_parser.add_argument(
-        "--output_folder",
-        "-o",
-        dest="output_folder",
-        type=str,
-        help="Path to output folder",
-        default="",
-    )
-    pos_parser.set_defaults(func=position_extraction_command)
-
-    # Subcommand: extract significant genes
-    gene_extraction_parser = subparsers.add_parser(
-        "gene_extraction", help="Associate significant differentially modified sites with genes"
-    )
-    gene_extraction_parser.add_argument(
-        "--metadata",
-        "-m",
-        dest="metadata",
-        type=str,
-        help="Path to metadatafile carrying the columns File and Condition",
-        default=""
-    )
-    gene_extraction_parser.add_argument(
-        "--data-files",
-        "-d",
-        dest="data_files",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
-        default=[]
-    )
-    gene_extraction_parser.add_argument(
-        "--conditions",
-        "-c",
-        dest="conditions",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
-        default=[]
-    )
-    gene_extraction_parser.add_argument(
-        "--reference_levels",
-        "-r",
-        dest="reference_levels",
-        nargs="+",
-        type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    gene_extraction_parser.add_argument(
-        "--coverage_filter",
-        "-f",
-        dest="minimum_coverage",
-        type=int,
-        help="Define a minimum coverage",
-        default=20,
-    )
-    gene_extraction_parser.add_argument(
-        "--frequency_filter",
-        "-q",
-        dest="minimum_mod_frequency",
-        type=int,
-        help="Define a minimum modification frequency",
-        default=10,
-    )
-    gene_extraction_parser.add_argument(
-        "--p_value_correction",
-        "-v",
-        dest="pvalue_correction",
-        type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
-    )
-    gene_extraction_parser.add_argument(
-        "--alpha",
-        "-a",
-        dest="alpha",
-        type=float,
-        help="Provide a thershold for statistical tests",
-        default=0.05,
-    )
-    gene_extraction_parser.add_argument(
-        "--gtf-file",
-        "-g",
-        dest="gtf_file",
-        type=str,
-        help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    gene_extraction_parser.add_argument(
-        "--output_folder",
-        "-o",
-        dest="output_folder",
-        type=str,
-        help="Path to output folder",
-        default="",
-    )
-    gene_extraction_parser.set_defaults(func=gene_extraction_command)
-
-    # Subcommand: Run all submodules
-    all_parser = subparsers.add_parser("all", help="Run all above mentioned analytical steps in a single command")
-    all_parser.add_argument(
-        "--metadata",
-        "-m",
-        dest="metadata",
-        type= str,
-        help="Path to metadatafile carrying the columns File and Condition",
-        default=""
-    )
-    all_parser.add_argument(
-        "--data-files",
-        "-d",
-        dest="data_files",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
-        default=[]
-    )
-    all_parser.add_argument(
-        "--conditions",
-        "-c",
-        dest="conditions",
-        nargs="+",
-        type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
-        default=[]
-    )
-    all_parser.add_argument(
-        "--reference_levels",
-        "-r",
-        dest="reference_levels",
-        nargs="+",
-        type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    all_parser.add_argument(
-        "--alpha", 
-        "-a", 
-        dest="alpha",
-        type=float, 
-        help="Provide a thershold for statistical tests",
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a thershold for statistical tests",
         default=0.01
     )
-    all_parser.add_argument(
-        "--gtf-file",
-        "-g",
-        dest="gtf_file",
-        type=str,
-        help="Path to gtf file of genome the data was aligned to.",
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         default=""
     )
-    all_parser.add_argument(
-        "--chromosome",
-        "-x",
-        dest="chrom",
-        type=str,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    all_parser.add_argument(
-        "--coverage_filter",
-        "-f",
-        dest="minimum_coverage",
-        type=int,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    all_parser.add_argument(
-        "--frequency_filter",
-        "-q",
-        dest="minimum_mod_frequency",
-        type=int,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    all_parser.add_argument(
-        "--p_value_correction",
-        "-v",
-        dest="pvalue_correction",
-        type=str,
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    all_parser.add_argument(
-        "--output_folder", 
-        "-o", 
-        dest="output_folder",
-        type=str, 
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        default=""
+    )
+    diff_gene_mod_cond_comparison_parser.set_defaults(func=differential_gene_modification_condition_comparison)
+
+
+    ####Parser for differential transcriptome based modification analysis between conditions ####
+    diff_transcript_mod_cond_comparison_parser = subparsers.add_parser("diff_transcript_modification_condition_comparison", help="Determines differential modification sites between conditions and generates volcano plots.")
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--metadata","-m",dest="metadata",type= str,
+        help="Path to metadatafile carrying the columns File and Condition",
+        default=""
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--data-files","-d",dest="data_files",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        default=[]
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
+        default=[]
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        default=[]
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--alpha", "-a", dest="alpha", type=float, 
+        help="Provide a thershold for statistical tests",
+        default=0.01
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--gtf_file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        default=""
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--gene_of_interest", "-x", dest="chrom", type=str,
+        help="Provide a gene of interest occuring in your dataset.",
+        default=""
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--coverage_filter", "-f", dest="minimum_coverage", type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--frequency_filter", "-q", dest="minimum_mod_frequency", type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
         help="Path to output folder",
         default=""
     )
-    all_parser.set_defaults(func=all_command)
+    diff_transcript_mod_cond_comparison_parser.set_defaults(func=differential_transcript_modification_condition_comparison)
+
+
+
+    ####Parser for differential gene expression analysis between conditions ####
+    diff_gene_exp_cond_comparison_parser = subparsers.add_parser("diff_gene_expression_condition_comparison", help="Differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--metadata", "-m", dest="metadata", type= str,
+        help="Path to metadatafile carrying the columns File, Sample and Condition",
+        default=""
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--data-files", "-d", dest="data_files", nargs="+", type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        default=[]
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--conditions", "-c", dest="conditions", nargs="+", type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here.",
+        default=[]
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--samplenames", "-s", dest="samplenames", nargs="+", type=str,
+        help="Samplenames for the provided data files.",
+        default=[]
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--reference_level", "-r", dest="ref_level", nargs="+", type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        default=[]
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--alpha", "-a", dest="alpha", type=float, 
+        help="Provide a threshold for statistical tests",
+        default=0.01
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--gtf-file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        default=""
+    )
+    diff_gene_exp_cond_comparison_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
+        help="Path to output folder", 
+        default=""
+    )
+    diff_gene_exp_cond_comparison_parser.set_defaults(func=differential_gene_expression_analysis)
+
+
+    #### Differential transcript expression analysis between conditions ####
+    diff_transcript_exp_cond_comparison_parser = subparsers.add_parser("diff_transcript_expression_condition_comparison", help="Differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--metadata","-m",dest="metadata",type= str,
+        help="Path to metadatafile carrying the columns File, Sample and Condition",
+        default=""
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--data-files","-d",dest="data_files",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        default=[]
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here.",
+        default=[]
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Samplenames for the provided data files.",
+        default=[]
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--reference_level","-r",dest="ref_level",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        default=[]
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--alpha", "-a", dest="alpha", type=float, help="Provide a threshold for statistical tests",
+        default=0.01
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--gtf-file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        default=""
+    )
+    diff_transcript_exp_cond_comparison_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
+        help="Path to output folder",
+        default=""
+    )
+    diff_transcript_exp_cond_comparison_parser.set_defaults(func=differential_transcript_expression_analysis)
+
+    
+    ## Basic statistics of modification data ##
+    basic_statistics_parser = subparsers.add_parser("basic_statistics", help="Compute basic statistics of samples")
+    basic_statistics_parser.add_argument(
+        "--metadata","-m",dest="metadata",type= str,
+        help="Path to metadatafile carrying the columns File and Condition",
+        default=""
+    )
+    basic_statistics_parser.add_argument(
+        "--data-files","-d",dest="data_files",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        default=[]
+    )
+    basic_statistics_parser.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
+        default=[]
+    )
+    basic_statistics_parser.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        default=[]
+    )
+    basic_statistics_parser.add_argument(
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a thershold for statistical tests",
+        default=0.01
+    )
+    basic_statistics_parser.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        default=""
+    )
+    basic_statistics_parser.add_argument(
+        "--chromosome","-x",dest="chrom",type=str,
+        help="Provide a chromosome of interest occuring in your dataset.",
+        default=""
+    )
+    basic_statistics_parser.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    basic_statistics_parser.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    basic_statistics_parser.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
+    )
+    basic_statistics_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        default=""
+    )
+    basic_statistics_parser.add_argument(
+        "--rmbase_database_file", "-b", dest="rmbase_database_file", type=str, 
+        help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
+        default=""
+    )
+    basic_statistics_parser.set_defaults(func=basic_statistics)
+
 
     # Parse and run
     args = parser.parse_args()
