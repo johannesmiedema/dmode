@@ -408,7 +408,7 @@ def generate_modification_violin_plot(
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
-    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
+    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 10, "axes.titlesize": 12, "legend.fontsize": 12, "xtick.labelsize": 10, "ytick.labelsize": 10})
     plt.figure(figsize=(8, 6), facecolor="white")
     ax = plt.gca()
     # Plot each sample as a violin, color by condition
@@ -471,7 +471,13 @@ def barplot_intersections_database(
             "m": "m5C"
         }
     # Load RMBase database
-    rmbase_df = pd.read_csv(rmbase_database[modification_code], sep="\t")
+    try:
+        rmbase_df = pd.read_csv(rmbase_database[modification_code], sep="\t")
+        rmbase_df = rmbase_df[rmbase_df.iloc[:,6] == base_modification_type_dict[modification_code]]
+    except KeyError:
+        print(f"No RMBase database entry for modification code {modification_code}. Skipping intersection analysis.")
+        return
+    
     #Add +1 to start and end to convert from 0-based to 1-based coordinates
     # rmbase_df.iloc[:,1] = rmbase_df.iloc[:,1] + 1
     # rmbase_df.iloc[:,2] = rmbase_df.iloc[:,2] + 1

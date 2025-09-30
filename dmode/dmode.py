@@ -54,6 +54,7 @@ class DmodE:
         metadata: str = None,
         data_files: str = None,
         conditions: list = None,
+        samplenames: list = None,
         reference_levels: list = None,
         coverage_filter:int = 20, 
         mod_freq_filter:float = 10) -> dict:
@@ -85,7 +86,7 @@ class DmodE:
         dict
             Dictionary mapping condition names to a dictionary of mapping filtered DataFrames to the samplename.
             Each DataFrame contains modification data for one sample. 
-            Structure: {Condition: {sample_name: dataframe}}
+            Structure: {Condition: {Sample: Dataframe}}
             
         Notes
         -----
@@ -100,6 +101,7 @@ class DmodE:
         if metadata == None:
             self.diff_gene_mod_data_files = data_files
             self.diff_gene_mod_conditions = conditions
+            self.diff_gene_mod_samplenames = samplenames
 
         else:
             self.diff_gene_mod_data_files = list(pd.read_csv(metadata, sep="\t", header=0)["File"])
@@ -107,9 +109,14 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_gene_mod_conditions = [str(i) for i in self.diff_gene_mod_conditions]
+            self.diff_gene_mod_samplenames = list(
+                pd.read_csv(metadata, sep="\t", header=0)["Sample"]
+            )
+            self.diff_gene_mod_samplenames = [str(i) for i in self.diff_gene_mod_samplenames]
             
-        for data_file,condition in zip(self.diff_gene_mod_data_files,self.diff_gene_mod_conditions):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
+            
+        for data_file, condition, sample in zip(self.diff_gene_mod_data_files,self.diff_gene_mod_conditions, self.diff_gene_mod_samplenames):
+            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
 
 
         self.diff_gene_mod_reference_levels = reference_levels
@@ -150,17 +157,13 @@ class DmodE:
                 "Nnocall",
             ]
         dataframe_condition_dict = {}
-        for idx, (df_Data, condition) in enumerate(
-            zip(all_dataframes, self.diff_gene_mod_conditions)
+        for idx, (df_Data, condition, sample) in enumerate(
+            zip(all_dataframes, self.diff_gene_mod_conditions, self.diff_gene_mod_samplenames)
         ):
             dataframe_condition_dict[condition] = {}
-        for idx, (df_Data, condition) in enumerate(
-            zip(all_dataframes, self.diff_gene_mod_conditions)
+        for idx, (df_Data, condition, sample) in enumerate(
+            zip(all_dataframes, self.diff_gene_mod_conditions, self.diff_gene_mod_samplenames)
         ):  
-            #reformat sample name for labeling
-            df_name = df_Data
-            absolute_path = str.split(df_name, "/")[-1]
-            sample_name = str.split(absolute_path,".")[0]
             #Filter dataframe by coverage and modification frequency
             df_Data = all_dataframes[df_Data]
             df_Data_filtered = df_Data[
@@ -178,7 +181,7 @@ class DmodE:
                     df_Data_filtered["modified base code"],
                 )
             ]
-            dataframe_condition_dict[condition][sample_name]=df_Data_filtered
+            dataframe_condition_dict[condition][sample]=df_Data_filtered
         self.diff_gene_mod_dataframe_condition_dict = dataframe_condition_dict
 
         # Chromosome processing
@@ -192,6 +195,7 @@ class DmodE:
         metadata: str = None,
         data_files: str = None,
         conditions: list = None,
+        samplenames: list = None,
         reference_levels: list = None,
         coverage_filter:int = 20, 
         mod_freq_filter:float = 10) -> dict:
@@ -238,6 +242,7 @@ class DmodE:
         if metadata == None:
             self.diff_transcript_mod_data_files = data_files
             self.diff_transcript_mod_conditions = conditions
+            self.diff_transcript_exp_samplenames = samplenames
 
         else:
             self.diff_transcript_mod_data_files = list(pd.read_csv(metadata, sep="\t", header=0)["File"])
@@ -245,9 +250,13 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_transcript_mod_conditions = [str(i) for i in self.diff_transcript_mod_conditions]
+            self.diff_transcript_mod_conditions = list(
+                pd.read_csv(metadata, sep="\t", header=0)["Sample"]
+            )
+            self.diff_transcript_mod_samplenames = [str(i) for i in self.diff_transcript_mod_samplenames]
             
-        for data_file,condition in zip(self.diff_transcript_mod_data_files,self.diff_transcript_mod_conditions):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
+        for data_file,condition,sample in zip(self.diff_transcript_mod_data_files,self.diff_transcript_mod_conditions,self.diff_transcript_mod_samplenames):
+            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
 
 
         self.diff_transcript_mod_reference_levels = reference_levels
@@ -288,17 +297,13 @@ class DmodE:
                 "Nnocall",
             ]
         dataframe_condition_dict = {}
-        for idx, (df_Data, condition) in enumerate(
-            zip(all_dataframes, self.diff_transcript_mod_conditions)
+        for idx, (df_Data, condition, sample) in enumerate(
+            zip(all_dataframes, self.diff_transcript_mod_conditions, self.diff_transcript_mod_samplenames)
         ):
             dataframe_condition_dict[condition] = {}
-        for idx, (df_Data, condition) in enumerate(
-            zip(all_dataframes, self.diff_transcript_mod_conditions)
+        for idx, (df_Data, condition, sample) in enumerate(
+            zip(all_dataframes, self.diff_transcript_mod_conditions, self.diff_transcript_mod_samplenames)
         ):  
-            #reformat sample name for labeling
-            df_name = df_Data
-            absolute_path = str.split(df_name, "/")[-1]
-            sample_name = str.split(absolute_path,".")[0]
             #Filter dataframe by coverage and modification frequency
             df_Data = all_dataframes[df_Data]
             df_Data_filtered = df_Data[
@@ -316,7 +321,7 @@ class DmodE:
                     df_Data_filtered["modified base code"],
                 )
             ]
-            dataframe_condition_dict[condition][sample_name]=df_Data_filtered
+            dataframe_condition_dict[condition][sample]=df_Data_filtered
         self.diff_transcript_mod_dataframe_condition_dict = dataframe_condition_dict
 
         # Chromosome processing
@@ -346,8 +351,6 @@ class DmodE:
             
         for data_file,condition in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions):
             print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
-
-
         self.diff_gene_exp_reference_levels = reference_levels
         self.diff_gene_exp_comparisons = []
         for ref_level in self.diff_gene_exp_reference_levels:
@@ -356,8 +359,6 @@ class DmodE:
                     self.diff_gene_exp_comparisons.append((ref_level, cond_level))
                 else:
                     continue
-
-
         # Read all files
         self.diff_gene_exp_count_df, self.diff_gene_exp_conditions_df = merge_single_sample_feature_count_tables(input_files = self.diff_gene_exp_data_files, 
                                                                                                                 conditions = self.diff_gene_exp_conditions, 

@@ -61,7 +61,7 @@ def diff_gene_mod_fundamental_analysis(args):
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     elif args.data_files != [] and args.conditions != []:
         DmodE_object = DmodE()
-        DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
@@ -102,12 +102,12 @@ def differential_gene_modification_condition_comparison(args):
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
             diff_gene_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
-                ref_level=ref_level,
+                ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
                 chr="",
@@ -116,7 +116,7 @@ def differential_gene_modification_condition_comparison(args):
         else:
             diff_gene_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
-                ref_level=ref_level,
+                ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
                 chr=args.chrom,
@@ -126,12 +126,12 @@ def differential_gene_modification_condition_comparison(args):
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_gene_mod_cond_extract_significant_genes(
             dmode_obj=DmodE_object,
             gtf_df=pd.DataFrame(gtf_df),
-            ref_level=ref_level,
+            ref_level=reference_level,
             cond_level=cond_level,
             alpha=args.alpha,
             genes_only=True,
@@ -148,7 +148,7 @@ def diff_transcript_mod_fundamental_analysis(args):
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     elif args.data_files != [] and args.conditions != []:
         DmodE_object = DmodE()
-        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
@@ -170,12 +170,12 @@ def differential_transcript_modification_condition_comparison(args):
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
-                ref_level=ref_level,
+                ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
                 chr="",
@@ -184,7 +184,7 @@ def differential_transcript_modification_condition_comparison(args):
         else:
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
-                ref_level=ref_level,
+                ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
                 chr=args.chrom,
@@ -194,12 +194,12 @@ def differential_transcript_modification_condition_comparison(args):
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
-        ref_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
             dmode_obj=DmodE_object,
             gtf_df=pd.DataFrame(gtf_df),
-            ref_level=ref_level,
+            ref_level=reference_level,
             cond_level=cond_level,
             alpha=args.alpha,
             genes_only=True,
@@ -208,13 +208,13 @@ def differential_transcript_modification_condition_comparison(args):
 
 def initialize_gene_expression_analysis(args):
     DmodE_object = DmodE()
-    counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.ref_level, output_folder = args.output_folder)
+    counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
     return DmodE_object, counts_df, condition_dict
 
 ### Functions for differential gene expression analysis between conditions ###
 def differential_gene_expression_analysis(args):
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
-    for reference in np.unique(args.ref_level):
+    for reference in np.unique(args.reference_levels):
         for condition in np.unique(args.conditions):
             if condition != reference:
                 print(condition, reference)
@@ -229,13 +229,13 @@ def differential_gene_expression_analysis(args):
                 
 def initialize_transcript_expression_analysis(args):
     DmodE_object = DmodE()
-    counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.ref_level, output_folder = args.output_folder)
+    counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
     return DmodE_object, counts_df, condition_dict
 
 ### Functions for differential transcript expression analysis between conditions ###
 def differential_transcript_expression_analysis(args):
     Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
-    for reference in np.unique(args.ref_level):
+    for reference in np.unique(args.reference_levels):
         for condition in np.unique(args.conditions):
             if condition != reference:
                 print(condition, reference)
@@ -263,7 +263,24 @@ def basic_statistics(args):
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         if args.rmbase_database_file != "":
-            barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database={"a":"/home/johannes/human.hg38.m6A.result.col29.bed"},modification_code=possible_mod_code, output_folder=args.output_folder)    
+            base_modification_type_dict={
+            "m6A": "a",
+            "Am": "69426",
+            "Ino": "17596",
+            "psU": "17802",
+            "Um": "19227",
+            "Gm": "19229",
+            "Cm": "19228",
+            "m5C": "m"
+        }
+            rmbase_database = {}
+            for database_file in args.rmbase_database_file:
+                database_split = database_file.split(":")
+                modification_of_split = base_modification_type_dict[database_split[0]]
+                database_path_split = database_split[1]
+                rmbase_database[modification_of_split] = database_path_split
+            print(rmbase_database)
+            barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
 
 
 def main():
@@ -282,11 +299,17 @@ def main():
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
         "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions and samplenames as well.",
         default=[]
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
+        default=[]
+    )
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
         default=[]
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
@@ -347,6 +370,11 @@ def main():
         default=[]
     )
     diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
+        default=[]
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         default=[]
@@ -391,7 +419,7 @@ def main():
 
 
     ####Parser for differential gene expression analysis between conditions ####
-    diff_gene_exp_cond_comparison_parser = subparsers.add_parser("diff_gene_expression_condition_comparison", help="Differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_gene_exp_cond_comparison_parser = subparsers.add_parser("diff_gene_expression_analysis", help="Pydeseq2 based differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
     diff_gene_exp_cond_comparison_parser.add_argument(
         "--metadata", "-m", dest="metadata", type= str,
         help="Path to metadatafile carrying the columns File, Sample and Condition",
@@ -413,7 +441,7 @@ def main():
         default=[]
     )
     diff_gene_exp_cond_comparison_parser.add_argument(
-        "--reference_level", "-r", dest="ref_level", nargs="+", type=str,
+        "--reference_level", "-r", dest="reference_levels", nargs="+", type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         default=[]
     )
@@ -436,7 +464,7 @@ def main():
 
 
     #### Differential transcript expression analysis between conditions ####
-    diff_transcript_exp_cond_comparison_parser = subparsers.add_parser("diff_transcript_expression_condition_comparison", help="Differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_transcript_exp_cond_comparison_parser = subparsers.add_parser("diff_transcript_expression_analysis", help="Pydeseq2 based differential transcript expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
     diff_transcript_exp_cond_comparison_parser.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File, Sample and Condition",
@@ -458,7 +486,7 @@ def main():
         default=[]
     )
     diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--reference_level","-r",dest="ref_level",nargs="+",type=str,
+        "--reference_level","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         default=[]
     )
@@ -488,11 +516,17 @@ def main():
     )
     basic_statistics_parser.add_argument(
         "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions and data-files as well.",
         default=[]
     )
     basic_statistics_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplnames as well.",
+        default=[]
+    )
+    basic_statistics_parser.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single sample of a sample separately here. When using this option you need to mention data-files and conditions as well.",
         default=[]
     )
     basic_statistics_parser.add_argument(
@@ -533,7 +567,7 @@ def main():
         default=""
     )
     basic_statistics_parser.add_argument(
-        "--rmbase_database_file", "-b", dest="rmbase_database_file", type=str, 
+        "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
         help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
         default=""
     )
