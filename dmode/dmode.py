@@ -242,7 +242,7 @@ class DmodE:
         if metadata == None:
             self.diff_transcript_mod_data_files = data_files
             self.diff_transcript_mod_conditions = conditions
-            self.diff_transcript_exp_samplenames = samplenames
+            self.diff_transcript_mod_samplenames = samplenames
 
         else:
             self.diff_transcript_mod_data_files = list(pd.read_csv(metadata, sep="\t", header=0)["File"])

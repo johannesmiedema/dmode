@@ -1263,18 +1263,22 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     filtered_df = filtered_df[
         ["chrom", "start", "end", "strand", "mod_type"]
     ]
-
-    
+    new_chrom_names = [element.split("|")[0] for element in filtered_df["chrom"]]
+    filtered_df.loc[:,"chrom"] = new_chrom_names
     significant_genes_list = []
     #Find all intersecting genes between differentially modified sites and genes in gtf file
-    for chrom_i,start_i,end_i,strand_i,mod_type_i in tqdm(zip(filtered_df["chrom"],filtered_df["start"],filtered_df["end"],filtered_df["strand"],filtered_df["mod_type"]), total=filtered_df.shape[0]):
-        temp_gtf_df = gtf_df[(gtf_df['seqname'] == chrom_i) & (gtf_df['start'] <= int(start_i)) & (gtf_df['end'] >= int(end_i)) & (gtf_df['strand'] == strand_i)]
-        if isinstance(temp_gtf_df, pd.Series):
-            list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":gtf_df["transcript_id"],"transcript_name":gtf_df["transcript_name"],"gene_name":gtf_df["gene_name"]}
+    for transcript_i,start_i,end_i,strand_i,mod_type_i in tqdm(zip(filtered_df["chrom"],filtered_df["start"],filtered_df["end"],filtered_df["strand"],filtered_df["mod_type"]), total=filtered_df.shape[0]):
+        temp_gtf_df = gtf_df[(gtf_df['transcript_id'] == transcript_i)]
+        if temp_gtf_df.empty:
+            list_element = {"chrom":"","start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":transcript_i,"transcript_name":"","gene_name":""}
+            significant_genes_list.append(list_element)
+        elif isinstance(temp_gtf_df, pd.Series):
+            list_element = {"chrom":temp_gtf_df["seqname"],"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":gtf_df["transcript_id"],"transcript_name":gtf_df["transcript_name"],"gene_name":gtf_df["gene_name"]}
             significant_genes_list.append(list_element)
         else:
             for transcript_id_j,transcript_name_j,gene_id_j,gene_name_j in zip(temp_gtf_df["transcript_id"],temp_gtf_df["transcript_name"],temp_gtf_df["gene_id"],temp_gtf_df["gene_name"]):
-                list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":transcript_id_j,"transcript_name":transcript_name_j,"gene_id":gene_id_j,"gene_name":gene_name_j}
+                chromosome = list(temp_gtf_df["seqname"])[0]
+                list_element = {"chrom":chromosome,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"transcript_id":transcript_id_j,"transcript_name":transcript_name_j,"gene_id":gene_id_j,"gene_name":gene_name_j}
                 significant_genes_list.append(list_element)
     
     #Create dataframe of extracted combinations
@@ -1285,7 +1289,7 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
         comparison = f"{ref_level}_VS_{cond_level}"
         os.makedirs(output_folder, exist_ok=True)
         os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_transcript_mod_genes.tsv",sep="\t",index=False)
+        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_transcript_mod_transcripts.tsv",sep="\t",index=False)
     return significant_genes_df
 
 
