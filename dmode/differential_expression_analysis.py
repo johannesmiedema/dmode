@@ -61,7 +61,7 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     deseq_dataset, norm_counts = prepare_deseq_dataset(counts_df, condition_dict)
     deseq_stats = DeseqStats(
     deseq_dataset,
-    contrast=["condition", first_level, ref_level],
+    contrast=["condition", ref_level, first_level],
     alpha=alpha,
     cooks_filter=True,
     independent_filter=True,
@@ -75,8 +75,8 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
         #deseq_stats.padj
     deseq_stats.summary()
     result_df = deseq_stats.results_df
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
+        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
     gtf_df = gtf_to_df(gtf_file)
     if operational_level == "genome":
         gtf_df = gtf_df[gtf_df["feature"] == "gene"]
@@ -84,7 +84,7 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     elif operational_level == "transcriptome":
         gtf_df = gtf_df[gtf_df["feature"] == "transcript"]
         result_df = result_df.merge(gtf_df, left_index=True, right_on="transcript_id", how="inner")
-    output_file = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_results.tsv")
+    output_file = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_results.tsv")
     result_df.to_csv(output_file, sep="\t")
     return result_df
 
@@ -96,7 +96,7 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     ax.axvline(-lfc_threshold, color='black', linestyle='--')
     ax.set_xlabel('Log2 Fold Change')
     ax.set_ylabel('-Log10 Adjusted P-Value')
-    ax.set_title(f"{first_level} vs {ref_level}")
+    ax.set_title(f"{ref_level} vs {first_level}")
     ## Color code upregulated and downregulated genes
     upregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] > lfc_threshold)]
     downregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] < -lfc_threshold)]
@@ -120,9 +120,9 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     
         
     ax.legend()
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
+        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
     fig.savefig(f"{output_name}_volcano.svg", format="svg")
     fig.savefig(f"{output_name}_volcano.png", format="png")
     return fig
@@ -136,10 +136,10 @@ def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_thresho
     ax.axhline(-lfc_threshold, color='blue', linestyle='--')
     ax.set_xlabel('Log2 Mean Expression')
     ax.set_ylabel('Log2 Fold Change')
-    ax.set_title(f"{first_level} vs {ref_level}")
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+    ax.set_title(f"{ref_level} vs {first_level}")
+    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
+        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
     fig.savefig(f"{output_name}_MAplot.svg", format="svg")
     fig.savefig(f"{output_name}_MAplot.png", format="png")
     return fig
@@ -179,9 +179,9 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     # Plot heatmap
     #fig, ax = plt.subplots(figsize=(12, 10))
     fig = sns.clustermap(normalized_counts, col_cluster=True,row_cluster=True, col_colors=col_colors, standard_scale=0)
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
+        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
     fig.savefig(f"{output_name}_heatmap.svg", format="svg")
     fig.savefig(f"{output_name}_heatmap.png", format="png")
     return fig
