@@ -224,7 +224,7 @@ def differential_gene_expression_analysis(args):
                 diff_exp_ma_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
                 diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
-                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "genome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
 
                 
 def initialize_transcript_expression_analysis(args):
@@ -244,7 +244,7 @@ def differential_transcript_expression_analysis(args):
                 diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
-                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "transcriptome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
 
 
 def basic_statistics(args):
