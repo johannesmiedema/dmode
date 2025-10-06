@@ -724,7 +724,7 @@ def diff_gene_mod_cond_extract_significant_genes(
     for chrom_i,start_i,end_i,strand_i,mod_type_i in tqdm(zip(filtered_df["chrom"],filtered_df["start"],filtered_df["end"],filtered_df["strand"],filtered_df["mod_type"]), total=filtered_df.shape[0]):
         temp_gtf_df = gtf_df[(gtf_df['seqname'] == chrom_i) & (gtf_df['start'] <= int(start_i)) & (gtf_df['end'] >= int(end_i)) & (gtf_df['strand'] == strand_i)]
         if temp_gtf_df.empty:
-            list_element = {"chrom":"","start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"gene_id":"","gene_name":""}
+            list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"gene_id":"","gene_name":""}
             significant_genes_list.append(list_element)
         elif isinstance(temp_gtf_df, pd.Series):
             list_element = {"chrom":chrom_i,"start":start_i,"end":end_i,"strand":strand_i,"mod_type":mod_type_i,"gene_id":gtf_df["gene_id"],"gene_name":gtf_df["gene_name"]}
