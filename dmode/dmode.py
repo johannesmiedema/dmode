@@ -348,6 +348,10 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_gene_exp_conditions = [str(i) for i in self.diff_gene_exp_conditions]
+            self.diff_gene_exp_samplenames = list(
+                pd.read_csv(metadata, sep="\t", header=0)["Sample"]
+            )
+            self.diff_gene_exp_samplenames = [str(i) for i in self.diff_gene_exp_samplenames]
             
         for data_file,condition in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions):
             print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
@@ -384,6 +388,10 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_transcript_exp_conditions = [str(i) for i in self.diff_transcript_exp_conditions]
+            self.diff_gene_exp_samplenames = list(
+                pd.read_csv(metadata, sep="\t", header=0)["Sample"]
+            )
+            self.diff_gene_exp_samplenames = [str(i) for i in self.diff_gene_exp_samplenames]
             
         for data_file,condition in zip(self.diff_transcript_exp_data_files,self.diff_transcript_exp_conditions):
             print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
