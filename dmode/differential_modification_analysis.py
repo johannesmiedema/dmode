@@ -1349,6 +1349,10 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     else:
         final_analysis_df = Data_analyzed
     
+    
+    final_analysis_df["positions_short"] = [str(element.split("|")[0]) + str(element.split("|")[-1]) for element in final_analysis_df["positions"]]
+    
+    
     # Create masks
     blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
     red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
@@ -1371,7 +1375,7 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     # Annotate blue points
     for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
                                                             final_analysis_df[blue_mask]["neg_log_p"],
-                                                            final_analysis_df[blue_mask]["positions"]):
+                                                            final_analysis_df[blue_mask]["positions_short"]):
             ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
             fontsize=6, color='blue', ha='center', va='bottom')
 
@@ -1385,7 +1389,7 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     # Annotate red points
     for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
                                                     final_analysis_df[red_mask]["neg_log_p"],
-                                                    final_analysis_df[red_mask]["positions"]):
+                                                    final_analysis_df[red_mask]["positions_short"]):
         ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
         fontsize=6, color='blue', ha='center', va='bottom')
 
