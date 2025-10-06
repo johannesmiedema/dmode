@@ -224,7 +224,7 @@ def differential_gene_expression_analysis(args):
                 diff_exp_ma_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
                 diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
-                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "genome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
 
                 
 def initialize_transcript_expression_analysis(args):
@@ -244,7 +244,7 @@ def differential_transcript_expression_analysis(args):
                 diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
-                diff_exp_sample_to_sample_plot(counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, operational_level = "transcriptome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
 
 
 def basic_statistics(args):
@@ -282,6 +282,13 @@ def basic_statistics(args):
             print(rmbase_database)
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
 
+def expression_and_modification_analysis(args):
+    DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    for reference in np.unique(args.reference_levels):
+        for condition in np.unique(args.conditions):
+            if condition != reference:
+                print(condition, reference)
+                    
 
 def main():
     parser = argparse.ArgumentParser(
@@ -573,6 +580,14 @@ def main():
     )
     basic_statistics_parser.set_defaults(func=basic_statistics)
 
+    ## Expression and modification analysis ##
+    expression_and_modification_analysis_parser = subparsers.add_parser("expression_and_modification_analysis", help="Combined differential expression and modification analysis between conditions")
+    expression_and_modification_analysis_parser.add_argument(
+        "--input_folder","-m",dest="input_folder",type= str,
+        help="Path to Input folder where all modification and expression results are stored",
+        default=""
+    )
+    expression_and_modification_analysis_parser.set_defaults(func=expression_and_modification_analysis)
 
     # Parse and run
     args = parser.parse_args()
