@@ -352,6 +352,10 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Sample"]
             )
             self.diff_gene_exp_samplenames = [str(i) for i in self.diff_gene_exp_samplenames]
+
+            print(self.diff_gene_exp_data_files)
+            print(self.diff_gene_exp_conditions)
+            print(self.diff_gene_exp_samplenames)
             
         for data_file,condition in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions):
             print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
@@ -366,7 +370,7 @@ class DmodE:
         # Read all files
         self.diff_gene_exp_count_df, self.diff_gene_exp_conditions_df = merge_single_sample_feature_count_tables(input_files = self.diff_gene_exp_data_files, 
                                                                                                                 conditions = self.diff_gene_exp_conditions, 
-                                                                                                                samplenames = samplenames, 
+                                                                                                                samplenames = self.diff_gene_exp_samplenames, 
                                                                                                                 output_folder=output_folder) 
         return self.diff_gene_exp_count_df, self.diff_gene_exp_conditions_df
         

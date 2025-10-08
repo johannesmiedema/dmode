@@ -61,7 +61,7 @@ def diff_gene_mod_fundamental_analysis(args):
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
-    elif args.data_files != [] and args.conditions != []:
+    elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
@@ -87,10 +87,10 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
                 )
                 fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -100,7 +100,7 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png",dpi=500
+                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png"
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -168,7 +168,7 @@ def differential_transcript_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -209,15 +209,23 @@ def differential_transcript_modification_condition_comparison(args):
         )
 
 def initialize_gene_expression_analysis(args):
-    DmodE_object = DmodE()
-    counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata=args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
+        DmodE_object = DmodE()
+        counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+
+    else:
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object, counts_df, condition_dict
+
 
 ### Functions for differential gene expression analysis between conditions ###
 def differential_gene_expression_analysis(args):
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
     for reference in np.unique(args.reference_levels):
-        for condition in np.unique(args.conditions):
+        for condition in np.unique(DmodE_object.diff_gene_exp_conditions):
             if condition != reference:
                 print(condition, reference)
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
@@ -230,15 +238,23 @@ def differential_gene_expression_analysis(args):
 
                 
 def initialize_transcript_expression_analysis(args):
-    DmodE_object = DmodE()
-    counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata=args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
+        DmodE_object = DmodE()
+        counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+
+    else:
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object, counts_df, condition_dict
+
 
 ### Functions for differential transcript expression analysis between conditions ###
 def differential_transcript_expression_analysis(args):
     Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
     for reference in np.unique(args.reference_levels):
-        for condition in np.unique(args.conditions):
+        for condition in np.unique(Dmode_object.diff_transcript_exp_conditions):
             if condition != reference:
                 print(condition, reference)
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
@@ -299,7 +315,7 @@ def expression_and_modification_analysis(args):
         comp_path = os.path.join(output_dir, comp_dir)
         mod_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod.tsv")
         annotation_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod_genes.tsv")
-        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_diff_expression_results.tsv")
+        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_results.tsv")
         mod_df = None
         exp_df = None
         if not os.path.exists(mod_file):
