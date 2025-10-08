@@ -43,8 +43,8 @@ from dmode.base_stats import (generate_PCA_Plot,
                               barplot_intersections_database)
 
 from dmode.differential_expression_and_modification_analysis import (
-    gene_expression_vs_modification_differcence_scatterplot)
-
+    gene_expression_vs_modification_differcence_scatterplot,
+    expression_modification_correlation_scatterplot)
 from dmode.utility import convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
 import argparse

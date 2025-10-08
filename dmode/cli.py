@@ -45,7 +45,9 @@ from dmode import (
     generate_modsite_barplot,
     generate_modification_distribution_plot,
     generate_modification_violin_plot,
-    barplot_intersections_database
+    barplot_intersections_database,
+    gene_expression_vs_modification_differcence_scatterplot,
+    expression_modification_correlation_scatterplot
 )
 import logging
 logging.getLogger().setLevel(logging.WARNING)
@@ -283,12 +285,44 @@ def basic_statistics(args):
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
 
 def expression_and_modification_analysis(args):
-    DmodE_object = diff_gene_mod_fundamental_analysis(args)
-    for reference in np.unique(args.reference_levels):
-        for condition in np.unique(args.conditions):
-            if condition != reference:
-                print(condition, reference)
-                    
+    print("### Combined differential expression and modification analysis between conditions ###")
+    print(f"Looking for Analysis result in {args.output_folder}")
+    import os
+    import pandas as pd
+    # Find all subdirectories in output_folder with '_VS_' in the name
+    output_dir = args.output_folder
+    comparison_dirs = [d for d in os.listdir(output_dir) if os.path.isdir(os.path.join(output_dir, d)) and '_VS_' in d]
+    if not comparison_dirs:
+        print(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {output_dir}.")
+        print("Please run differential gene expression and modification analysis first!")
+        return
+    comparison_data = {}
+    for comp_dir in comparison_dirs:
+        comp_path = os.path.join(output_dir, comp_dir)
+        mod_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod.tsv")
+        annotation_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod_genes.tsv")
+        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_results.tsv")
+        mod_df = None
+        exp_df = None
+        if not os.path.exists(mod_file):
+            print(f"[ERROR] No Modification Analysis file found in {comp_dir}")
+        else:
+            mod_df = pd.read_csv(mod_file, sep='\t')
+        if not os.path.exists(exp_file):
+            print(f"[ERROR] No differential Gene Expression file found in {comp_dir}")
+        else:
+            exp_df = pd.read_csv(exp_file, sep='\t')
+        if not os.path.exists(annotation_file):
+            print(f"[ERROR] No annotatet modification sites file found in {comp_dir}")
+        else:
+            annotation_df = pd.read_csv(annotation_file, sep='\t')    
+        comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
+        if mod_df is not None and exp_df is not None:
+            print(f"Loaded: {comp_dir}")
+            gene_expression_vs_modification_differcence_scatterplot(comparison_data, output_dir)
+            expression_modification_correlation_scatterplot(comparison_data, output_dir)
+
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -583,8 +617,7 @@ def main():
     ## Expression and modification analysis ##
     expression_and_modification_analysis_parser = subparsers.add_parser("expression_and_modification_analysis", help="Combined differential expression and modification analysis between conditions")
     expression_and_modification_analysis_parser.add_argument(
-        "--input_folder","-m",dest="input_folder",type= str,
-        help="Path to Input folder where all modification and expression results are stored",
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
         default=""
     )
     expression_and_modification_analysis_parser.set_defaults(func=expression_and_modification_analysis)
