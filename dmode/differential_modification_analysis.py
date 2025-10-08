@@ -426,6 +426,39 @@ def benjamini_hochberg(dmode_obj, pvals):
     return bh_pvals
 
 
+def outer_join(df1:pd.DataFrame, df2:pd.DataFrame, sample2:str):
+    if df1.empty:
+        df_merged = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]].sort_values(by="position_token", ascending=True)
+        df_merged.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+        df_merged = df_merged.sort_values(by="position_token", ascending=True)
+    else:
+        df1 = df1.sort_values(by="position_token", ascending=True)
+        df2_short = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]]
+        df2_short.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+        df2_short = df2_short.sort_values(by="position_token", ascending=True)
+        df_merged = pd.merge(df1,df2_short, how="outer", on="position_token")
+        df_merged = df_merged.sort_values(by="position_token", ascending=True)
+    return df_merged
+
+
+def position_token_conversion(position_token, base_modification_type_dict):
+    token_split = position_token.split(":")
+    chrom = token_split[0]
+    start = token_split[1]
+    end = token_split[2]
+    strand = token_split[3]
+    try:
+        mod_type = base_modification_type_dict[str(token_split[4])]
+        positions = f"{chrom}:{start}:{end}:{strand}:{mod_type}"
+    except KeyError:
+        mod_type = token_split[4]
+        positions = f"{chrom}:{start}:{end}:{strand}:{mod_type}"
+    return chrom, start, end, strand, mod_type, positions
+                    
+def filter_and_sort(df, intersecting_positions):
+            df = df[df["position_token"].isin(intersecting_positions)]
+            df = df.sort_values(by="position_token", ascending=True)
+            return df
 
 ### Genome based differential modification analysis ###
 
@@ -468,6 +501,7 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
     The method updates dmode_obj.diff_gene_mod_comparisons_dict with results.
     """
     comparisons_dict = {}
+    outer_join_comparisons_dict = {}
     base_modification_type_dict={
         "a":"m6A",
         "69426": "Am",
@@ -486,19 +520,6 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         condition_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
         
-        def outer_join(df1:pd.DataFrame, df2:pd.DataFrame, sample2:str):
-            if df1.empty:
-                df_merged = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]].sort_values(by="position_token", ascending=True)
-                df_merged.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
-                df_merged = df_merged.sort_values(by="position_token", ascending=True)
-            else:
-                df1 = df1.sort_values(by="position_token", ascending=True)
-                df2_short = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]]
-                df2_short.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
-                df2_short = df2_short.sort_values(by="position_token", ascending=True)
-                df_merged = pd.merge(df1,df2_short, how="outer", on="position_token")
-                df_merged = df_merged.sort_values(by="position_token", ascending=True)
-            return df_merged
         outer_join_df = pd.DataFrame()
         for df, sample in zip(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values(),dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].keys()):
             outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)
@@ -509,7 +530,12 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         outer_join_df = outer_join_df.fillna(value = 0)
         sorted_columns = sorted(list(outer_join_df.columns))
         outer_join_df = outer_join_df[sorted_columns]
-        
+        position_list = []
+        for entry in outer_join_df["position_token"]:
+            chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=entry,base_modification_type_dict=base_modification_type_dict)
+            position_list.append(positions)
+        outer_join_df["positions"] = position_list
+
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
             intersection_lists.append(df_element["position_token"])
@@ -596,17 +622,13 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
                 )
                 test_results["positions"] = position_token
 
-            token_split = position_token.split(":")
-            test_results["chrom"] = token_split[0]
-            test_results["start"] = token_split[1]
-            test_results["end"] = token_split[2]
-            test_results["strand"] = token_split[3]
-            try:
-                test_results["mod_type"] = base_modification_type_dict[str(token_split[4])]
-                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{base_modification_type_dict[str(token_split[4])]}"
-            except KeyError:
-                test_results["mod_type"] = str(token_split[4])
-                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{token_split[4]}"
+            chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=position_token,base_modification_type_dict=base_modification_type_dict)
+            test_results["chrom"] = chrom
+            test_results["start"] = start
+            test_results["end"] = end
+            test_results["strand"] = strand
+            test_results["mod_type"] = mod_type
+            test_results["positions"] = positions
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
@@ -614,16 +636,18 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         if correction_method == "bh":
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
-        comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
+        comparison = f"{ref_level}_VS_{cond_level}"
+        comparisons_dict[comparison] = pd.DataFrame(output_df)
+        outer_join_comparisons_dict[comparison] = outer_join_df
     dmode_obj.diff_gene_mod_comparisons_dict = comparisons_dict
+    dmode_obj.diff_gene_mod_outer_join_comparisons_dict = outer_join_comparisons_dict
     if output_folder != "":
         os.makedirs(output_folder, exist_ok=True)
         for comparison in comparisons_dict.keys():
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
             dmode_obj.diff_gene_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_gene_mod.tsv",sep="\t",index=False)
-        os.makedirs(f"{output_folder}/all_conditions", exist_ok=True)
-        outer_join_df.to_csv(f"{output_folder}/all_conditions/diff_gene_modification_raw_count_table.tsv",sep="\t",index=False)
-    return dmode_obj.diff_gene_mod_comparisons_dict
+            dmode_obj.diff_gene_mod_outer_join_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_gene_modification_raw_count_table.tsv",sep="\t",index=False)
+    return dmode_obj.diff_gene_mod_comparisons_dict, dmode_obj.diff_gene_mod_outer_join_comparisons_dict
 
 
 def diff_gene_mod_cond_extract_significant_positions(
@@ -1046,6 +1070,7 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
     The method updates dmode_obj.diff_transcript_mod_comparisons_dict with results.
     """
     comparisons_dict = {}
+    outer_join_comparisons_dict = {}
     base_modification_type_dict={
         "a":"m6A",
         "69426": "Am",
@@ -1064,20 +1089,6 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         condition_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
         
-        def outer_join(df1:pd.DataFrame, df2:pd.DataFrame, sample2:str):
-            if df1.empty:
-                df_merged = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]].sort_values(by="position_token", ascending=True)
-                df_merged.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
-                df_merged = df_merged.sort_values(by="position_token", ascending=True)
-            else:
-                df1 = df1.sort_values(by="position_token", ascending=True)
-                df2_short = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]]
-                df2_short.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
-                df2_short = df2_short.sort_values(by="position_token", ascending=True)
-                df_merged = pd.merge(df1,df2_short, how="outer", on="position_token")
-                df_merged = df_merged.sort_values(by="position_token", ascending=True)
-            return df_merged
-        
         outer_join_df = pd.DataFrame()
         for df, sample in zip(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values(),dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].keys()):
             outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)
@@ -1089,17 +1100,21 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         sorted_columns = sorted(list(outer_join_df.columns))
         outer_join_df = outer_join_df[sorted_columns]
         
+        outer_join_df = outer_join_df.fillna(value = 0)
+        sorted_columns = sorted(list(outer_join_df.columns))
+        outer_join_df = outer_join_df[sorted_columns]
+        position_list = []
+        for entry in outer_join_df["position_token"]:
+            chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=entry,base_modification_type_dict=base_modification_type_dict)
+            position_list.append(positions)
+        outer_join_df["positions"] = position_list
+        
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
             intersection_lists.append(df_element["position_token"])
         intersecting_position_tokens = set(intersection_lists[0]).intersection(
             *intersection_lists[1:]
         )
-
-        def filter_and_sort(df, intersecting_positions):
-            df = df[df["position_token"].isin(intersecting_positions)]
-            df = df.sort_values(by="position_token", ascending=True)
-            return df
 
         reference_dfs = [
             filter_and_sort(df, intersecting_position_tokens)
@@ -1173,17 +1188,13 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
                 )
                 test_results["positions"] = position_token
 
-            token_split = position_token.split(":")
-            test_results["chrom"] = token_split[0]
-            test_results["start"] = token_split[1]
-            test_results["end"] = token_split[2]
-            test_results["strand"] = token_split[3]
-            try:
-                test_results["mod_type"] = base_modification_type_dict[str(token_split[4])]
-                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{base_modification_type_dict[str(token_split[4])]}"
-            except KeyError:
-                test_results["mod_type"] = str(token_split[4])
-                test_results["positions"] = f"{token_split[0]}:{token_split[1]}:{token_split[2]}:{token_split[3]}:{token_split[4]}"
+            chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=position_token,base_modification_type_dict=base_modification_type_dict)
+            test_results["chrom"] = chrom
+            test_results["start"] = start
+            test_results["end"] = end
+            test_results["strand"] = strand
+            test_results["mod_type"] = mod_type
+            test_results["positions"] = positions
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
@@ -1192,15 +1203,16 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
+        outer_join_comparisons_dict[f"{ref_level}_VS_{cond_level}"] = outer_join_df
     dmode_obj.diff_transcript_mod_comparisons_dict = comparisons_dict
+    dmode_obj.diff_transcript_mod_outer_join_comparisons_dict = outer_join_comparisons_dict
     if output_folder != "":
         os.makedirs(output_folder, exist_ok=True)
         for comparison in comparisons_dict.keys():
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
             dmode_obj.diff_transcript_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_transcript_mod.tsv",sep="\t",index=False)
-        os.makedirs(f"{output_folder}/all_conditions", exist_ok=True)
-        outer_join_df.to_csv(f"{output_folder}/all_conditions/diff_transcript_modification_raw_count_table.tsv",sep="\t",index=False)
-    return dmode_obj.diff_transcript_mod_comparisons_dict
+            dmode_obj.diff_transcript_mod_outer_join_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_transcript_modification_raw_count_table.tsv",sep="\t",index=False)
+    return dmode_obj.diff_transcript_mod_comparisons_dict, dmode_obj.diff_transcript_mod_outer_join_comparisons_dict
 
 
 def diff_transcript_mod_cond_extract_significant_positions(
