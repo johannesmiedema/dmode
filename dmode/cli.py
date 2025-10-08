@@ -46,6 +46,7 @@ from dmode import (
     generate_modification_distribution_plot,
     generate_modification_violin_plot,
     barplot_intersections_database,
+    generate_ratio_vs_coverage_correlation,
     gene_expression_vs_modification_differcence_scatterplot,
     expression_modification_correlation_scatterplot
 )
@@ -286,9 +287,7 @@ def basic_statistics(args):
 
 def expression_and_modification_analysis(args):
     print("### Combined differential expression and modification analysis between conditions ###")
-    print(f"Looking for Analysis result in {args.output_folder}")
-    import os
-    import pandas as pd
+    print(f"Looking for Analysis results in {args.output_folder}")
     # Find all subdirectories in output_folder with '_VS_' in the name
     output_dir = args.output_folder
     comparison_dirs = [d for d in os.listdir(output_dir) if os.path.isdir(os.path.join(output_dir, d)) and '_VS_' in d]
@@ -617,7 +616,7 @@ def main():
     ## Expression and modification analysis ##
     expression_and_modification_analysis_parser = subparsers.add_parser("expression_and_modification_analysis", help="Combined differential expression and modification analysis between conditions")
     expression_and_modification_analysis_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        "--output_folder", "-o", dest="output_folder",type=str,
         help="Path to Input folder where all modification and expression results are stored",
         default=""
     )

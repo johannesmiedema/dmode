@@ -6,6 +6,9 @@ from sklearn.decomposition import PCA
 from functools import reduce
 import seaborn as sns
 import umap
+from scipy.stats import pearsonr
+from matplotlib.offsetbox import AnchoredText
+
 
 # Use a more scientific color palette (e.g., seaborn's Set2)
 def get_condition_palette(conditions):
@@ -164,7 +167,6 @@ def generate_PCA_Plot(
     # Merge all samples on shared position tokens
     merged_df = reduce(lambda left, right: pd.merge(left, right, on="position_token"), sample_dict.values())
     merged_df.set_index("position_token", inplace=True)
-    print(merged_df)
     # Transpose so samples are rows, features are columns
     X = merged_df.transpose()
     sample_names = list(X.index)
@@ -256,7 +258,7 @@ def generate_modsite_barplot(
             sample_df_formatted.columns = ["position_token", sample]
             sample_dict[sample] = sample_df_formatted
 
-    #Get numvber of modification sites per sample
+    #Get number of modification sites per sample
     modsite_counts = {sample: df.shape[0] for sample, df in sample_dict.items()}
     modsite_df = pd.DataFrame(list(modsite_counts.items()), columns=["Sample", "Num_Modification_Sites"])
     modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)   
@@ -491,8 +493,6 @@ def barplot_intersections_database(
     )
 
     rmbase_positions = set(rmbase_df["position_token"].astype(str).tolist())
-    #print the first 5 positions for debugging
-    print("First 5 RMBase positions:", list(rmbase_positions)[:5]   )
     # Prepare metadata and sample data for intersection analysis
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
@@ -582,3 +582,52 @@ def barplot_intersections_database(
         format="pdf",
         bbox_inches="tight"
     )
+
+#Function is currently not integrated, as the correlations seemed to be very random and not very informative
+def generate_ratio_vs_coverage_correlation(
+    processed_dataframes: dict,
+    modification_code: str,
+    output_folder: str
+):
+    base_modification_type_dict={
+            "a":"m6A",
+            "69426": "Am",
+            "17596": "Ino",
+            "17802": "psU",
+            "19227": "Um",
+            "19229": "Gm",
+            "19228": "Cm",
+            "m": "m5C"
+        }
+    # Prepare metadata and sample data for PCA
+    meta_dict = {}  # Maps sample name to condition
+    sample_dict = {}  # Maps sample name to formatted DataFrame
+    for condition in processed_dataframes:
+        for sample in processed_dataframes[condition]:
+            # Map each sample to its condition
+            meta_dict[sample] = condition
+            # Filter for the specified modification code
+            sample_df = processed_dataframes[condition][sample]
+            sample_df_mod = sample_df[sample_df["modified base code"] == modification_code]
+            # Keep only position and fraction modified, rename for merging
+            sample_df_formatted = sample_df_mod[["position_token", "fraction modified", "Nvalid_cov"]].copy()
+            sample_dict[sample] = sample_df_formatted
+
+    #Plot correlation for each sample individually and save them in a subfolder
+    for sample in sample_dict.keys():
+        plot_df = sample_dict.get(sample).copy()
+        #Filter out positions with coverage < 20 and > 500 to avoid extreme values
+        plot_df = plot_df[plot_df["Nvalid_cov"] >= 20]
+        plot_df = plot_df[plot_df["Nvalid_cov"] <= 200]
+        #create correlation plot of x = coverage and y = ratio, including correlation coefficient
+        r = pearsonr(plot_df['Nvalid_cov'].tolist(), plot_df['fraction modified'].tolist())
+        r = r[0]
+        r = round(r, 4)
+        subtitle = "Correlation (r) = " + str(r) + ", n = " + str(plot_df.shape[0])
+        
+        h = sns.jointplot(x=plot_df["Nvalid_cov"].tolist(), y=plot_df["fraction modified"].tolist(), kind="hex", height=3, ratio=5)
+        h.set_axis_labels("Coverage", "Modification Ratio")
+        anc = AnchoredText(subtitle, loc="upper left", frameon=False,prop=dict(fontsize=6.5, ))
+        h.ax_joint.add_artist(anc)
+        outpath = output_folder + sample + "_Coverage_vs_Ratio.pdf"
+        h.savefig(outpath)
