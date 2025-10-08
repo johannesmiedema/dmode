@@ -6,6 +6,9 @@ from sklearn.decomposition import PCA
 from functools import reduce
 import seaborn as sns
 import umap
+from scipy.stats import pearsonr
+from matplotlib.offsetbox import AnchoredText
+
 
 # Use a more scientific color palette (e.g., seaborn's Set2)
 def get_condition_palette(conditions):
@@ -164,7 +167,6 @@ def generate_PCA_Plot(
     # Merge all samples on shared position tokens
     merged_df = reduce(lambda left, right: pd.merge(left, right, on="position_token"), sample_dict.values())
     merged_df.set_index("position_token", inplace=True)
-    print(merged_df)
     # Transpose so samples are rows, features are columns
     X = merged_df.transpose()
     sample_names = list(X.index)
@@ -256,7 +258,7 @@ def generate_modsite_barplot(
             sample_df_formatted.columns = ["position_token", sample]
             sample_dict[sample] = sample_df_formatted
 
-    #Get numvber of modification sites per sample
+    #Get number of modification sites per sample
     modsite_counts = {sample: df.shape[0] for sample, df in sample_dict.items()}
     modsite_df = pd.DataFrame(list(modsite_counts.items()), columns=["Sample", "Num_Modification_Sites"])
     modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)   
@@ -491,8 +493,6 @@ def barplot_intersections_database(
     )
 
     rmbase_positions = set(rmbase_df["position_token"].astype(str).tolist())
-    #print the first 5 positions for debugging
-    print("First 5 RMBase positions:", list(rmbase_positions)[:5]   )
     # Prepare metadata and sample data for intersection analysis
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
