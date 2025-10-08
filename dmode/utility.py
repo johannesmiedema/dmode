@@ -128,14 +128,15 @@ def parse_gtf(
     if split_attributes:
         gene_ids = []
         exon_ids = []
-        
+        tags = []
         transcript_ids = []
         transcript_names = []
         gene_names = []
         gene_types = []
-        test_counter = [0,0,0,0,0,0]
+        test_counter = [0,0,0,0,0,0,0]
         for feature,attribute_string in tqdm(zip(df['feature'],df["attributes"]),total=df.shape[0]):
             attribute_list = attribute_string.split(";")
+            tag=""
             for element in attribute_list:
                 if not len(element) >= 1:
                     continue
@@ -163,9 +164,8 @@ def parse_gtf(
                 elif attribute == "exon_id":
                     exon_ids.append(value.replace('"',''))
                     test_counter[5] += 1
-                # elif attribute == "tag":
-                #     tags.append(value.replace('"',''))
-                #     continue
+                elif attribute == "tag":
+                    tag += f"{attribute}:{value.replace('"','')}:"
             if feature == "gene":
                 transcript_ids.append("")
                 test_counter[1] += 1
@@ -179,13 +179,16 @@ def parse_gtf(
             elif feature == "Selenocysteine":
                 exon_ids.append("")
                 test_counter[5] += 1
-        print(f"Extracted {test_counter[0]} gene_ids, {test_counter[1]} transcript_ids, {test_counter[2]} transcript_names, {test_counter[3]} gene_types, {test_counter[4]} gene_names, {test_counter[5]} exon_ids")
+            tags.append(tag)
+            test_counter[6] += 1
+        print(f"Extracted {test_counter[0]} gene_ids, {test_counter[1]} transcript_ids, {test_counter[2]} transcript_names, {test_counter[3]} gene_types, {test_counter[4]} gene_names, {test_counter[5]} exon_ids, {test_counter[6]} tags")
         df["gene_id"] = gene_ids
         df["transcript_id"] = transcript_ids
         df["transcript_name"] = transcript_names
         df["gene_type"] = gene_types
         df["gene_name"] = gene_names
         df["exon_id"] = exon_ids
+        df["tags"] = tags
     df = df.drop(columns="attributes")
     print("Begin with gene association")
     return df
@@ -230,5 +233,5 @@ def gtf_to_df(gtf_file:str):
     """
     gtf_file = os.path.abspath(gtf_file)
     gtf_df = parse_gtf(gtf_file)
-    gtf_df = gtf_df[['seqname','feature','start','end','gene_id','transcript_id', 'transcript_name', 'gene_name', 'strand', 'exon_id']] 
+    gtf_df = gtf_df[['seqname','feature','start','end','gene_id', 'gene_name', 'gene_type','transcript_id', 'transcript_name', 'strand', 'exon_id', 'tags']] 
     return gtf_df
