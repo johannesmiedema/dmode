@@ -40,8 +40,7 @@ from dmode.base_stats import (generate_PCA_Plot,
                               generate_modsite_barplot,
                               generate_modification_distribution_plot,
                               generate_modification_violin_plot,
-                              barplot_intersections_database,
-                              generate_ratio_vs_coverage_correlation)
+                              barplot_intersections_database)
 
 from dmode.differential_expression_and_modification_analysis import (
     gene_expression_vs_modification_differcence_scatterplot,

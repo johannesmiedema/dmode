@@ -46,7 +46,6 @@ from dmode import (
     generate_modification_distribution_plot,
     generate_modification_violin_plot,
     barplot_intersections_database,
-    generate_ratio_vs_coverage_correlation,
     gene_expression_vs_modification_differcence_scatterplot,
     expression_modification_correlation_scatterplot
 )
@@ -300,7 +299,7 @@ def expression_and_modification_analysis(args):
         comp_path = os.path.join(output_dir, comp_dir)
         mod_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod.tsv")
         annotation_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod_genes.tsv")
-        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_results.tsv")
+        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_diff_expression_results.tsv")
         mod_df = None
         exp_df = None
         if not os.path.exists(mod_file):
