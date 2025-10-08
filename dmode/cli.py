@@ -618,6 +618,12 @@ def main():
     expression_and_modification_analysis_parser = subparsers.add_parser("expression_and_modification_analysis", help="Combined differential expression and modification analysis between conditions")
     expression_and_modification_analysis_parser.add_argument(
         "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        help="Path to Input folder where all modification and expression results are stored",
+        default=""
+    )
+    expression_and_modification_analysis_parser.add_argument(
+        "--input_folder","-m",dest="input_folder",type= str,
+        help="Path to Input folder where all modification and expression results are stored",
         default=""
     )
     expression_and_modification_analysis_parser.set_defaults(func=expression_and_modification_analysis)
