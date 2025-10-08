@@ -55,6 +55,9 @@ def prepare_deseq_dataset(counts_df: pd.DataFrame, condition_dict: dict) -> Dese
     deseq_dataset.fit_LFC()
     deseq_dataset.refit()
     norm_counts = deseq_dataset.layers["normed_counts"].T
+    gene_ids = list(deseq_dataset.var.index)
+    samples = list(deseq_dataset.obs.index)
+    norm_counts = pd.DataFrame(norm_counts, index = gene_ids, columns = samples)
     return deseq_dataset, norm_counts
     
 def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, ref_level: str, first_level: str, alpha: str=0.05, operational_level:str = "genome", gtf_file:str = "") -> pd.DataFrame:
@@ -84,8 +87,10 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     elif operational_level == "transcriptome":
         gtf_df = gtf_df[gtf_df["feature"] == "transcript"]
         result_df = result_df.merge(gtf_df, left_index=True, right_on="transcript_id", how="inner")
-    output_file = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_results.tsv")
+    output_file = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_diff_expression_results.tsv")
     result_df.to_csv(output_file, sep="\t")
+    output_file2 = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_diff_expression_normalized_counts.tsv")
+    norm_counts.to_csv(output_file2,sep="\t")
     return result_df
 
 def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
