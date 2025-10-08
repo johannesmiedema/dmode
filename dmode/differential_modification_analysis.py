@@ -485,13 +485,38 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         reference_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
+        
+        def outer_join(df1:pd.DataFrame, df2:pd.DataFrame, sample2:str):
+            if df1.empty:
+                df_merged = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]].sort_values(by="position_token", ascending=True)
+                df_merged.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+                df_merged = df_merged.sort_values(by="position_token", ascending=True)
+            else:
+                df1 = df1.sort_values(by="position_token", ascending=True)
+                df2_short = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]]
+                df2_short.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+                df2_short = df2_short.sort_values(by="position_token", ascending=True)
+                df_merged = pd.merge(df1,df2_short, how="outer", on="position_token")
+                df_merged = df_merged.sort_values(by="position_token", ascending=True)
+            return df_merged
+        outer_join_df = pd.DataFrame()
+        for df, sample in zip(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values(),dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].keys()):
+            outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)
+        
+        for df, sample in zip(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values(),dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].keys()):
+            outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)
+            
+        outer_join_df = outer_join_df.fillna(value = 0)
+        sorted_columns = sorted(list(outer_join_df.columns))
+        outer_join_df = outer_join_df[sorted_columns]
+        
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
             intersection_lists.append(df_element["position_token"])
         intersecting_position_tokens = set(intersection_lists[0]).intersection(
             *intersection_lists[1:]
         )
-
+        
         def filter_and_sort(df, intersecting_positions):
             df = df[df["position_token"].isin(intersecting_positions)]
             df = df.sort_values(by="position_token", ascending=True)
@@ -506,6 +531,8 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
             for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())
         ]
         intersecting_position_tokens = sorted(intersecting_position_tokens)
+        
+
 
         results_list = []
         for idx, position_token in tqdm(
@@ -594,6 +621,8 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         for comparison in comparisons_dict.keys():
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
             dmode_obj.diff_gene_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_gene_mod.tsv",sep="\t",index=False)
+        os.makedirs(f"{output_folder}/all_conditions", exist_ok=True)
+        outer_join_df.to_csv(f"{output_folder}/all_conditions/diff_gene_modification_raw_count_table.tsv",sep="\t",index=False)
     return dmode_obj.diff_gene_mod_comparisons_dict
 
 
@@ -955,7 +984,7 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
                                                     final_analysis_df[red_mask]["neg_log_p"],
                                                     final_analysis_df[red_mask]["positions"]):
         ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='blue', ha='center', va='bottom')
+        fontsize=6, color='red', ha='center', va='bottom')
 
     # Decorations
     ax.set_xlabel('modification frequency difference (%)', fontsize=8)
@@ -1034,6 +1063,32 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         reference_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())]
         # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
+        
+        def outer_join(df1:pd.DataFrame, df2:pd.DataFrame, sample2:str):
+            if df1.empty:
+                df_merged = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]].sort_values(by="position_token", ascending=True)
+                df_merged.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+                df_merged = df_merged.sort_values(by="position_token", ascending=True)
+            else:
+                df1 = df1.sort_values(by="position_token", ascending=True)
+                df2_short = df2[["position_token","Nvalid_cov","Nmod","fraction modified"]]
+                df2_short.columns = ["position_token",f"coverage_{sample2}",f"n_modified_{sample2}",f"fraction_modified_{sample2}"]
+                df2_short = df2_short.sort_values(by="position_token", ascending=True)
+                df_merged = pd.merge(df1,df2_short, how="outer", on="position_token")
+                df_merged = df_merged.sort_values(by="position_token", ascending=True)
+            return df_merged
+        
+        outer_join_df = pd.DataFrame()
+        for df, sample in zip(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values(),dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].keys()):
+            outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)
+        
+        for df, sample in zip(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values(),dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].keys()):
+            outer_join_df = outer_join(df1 = outer_join_df,df2 =  df,sample2 = sample)    
+            
+        outer_join_df = outer_join_df.fillna(value = 0)
+        sorted_columns = sorted(list(outer_join_df.columns))
+        outer_join_df = outer_join_df[sorted_columns]
+        
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
             intersection_lists.append(df_element["position_token"])
@@ -1143,6 +1198,8 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         for comparison in comparisons_dict.keys():
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
             dmode_obj.diff_transcript_mod_comparisons_dict[comparison].to_csv(f"{output_folder}/{comparison}/{comparison}_diff_transcript_mod.tsv",sep="\t",index=False)
+        os.makedirs(f"{output_folder}/all_conditions", exist_ok=True)
+        outer_join_df.to_csv(f"{output_folder}/all_conditions/diff_transcript_modification_raw_count_table.tsv",sep="\t",index=False)
     return dmode_obj.diff_transcript_mod_comparisons_dict
 
 
@@ -1391,7 +1448,7 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
                                                     final_analysis_df[red_mask]["neg_log_p"],
                                                     final_analysis_df[red_mask]["positions_short"]):
         ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='blue', ha='center', va='bottom')
+        fontsize=6, color='red', ha='center', va='bottom')
 
     # Decorations
     ax.set_xlabel('modification frequency difference (%)', fontsize=8)

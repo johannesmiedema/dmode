@@ -85,10 +85,10 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
                 fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png", dpi=500
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -98,7 +98,7 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png",dpi=500
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -166,7 +166,7 @@ def differential_transcript_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
