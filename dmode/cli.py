@@ -47,7 +47,8 @@ from dmode import (
     generate_modification_violin_plot,
     barplot_intersections_database,
     gene_expression_vs_modification_differcence_scatterplot,
-    expression_modification_correlation_scatterplot
+    expression_modification_correlation_scatterplot,
+    plot_top50_genes_with_most_number_of_significant_modifications,
 )
 import logging
 logging.getLogger().setLevel(logging.WARNING)
@@ -87,10 +88,10 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
                 fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png", dpi=500
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -100,7 +101,7 @@ def differential_gene_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -168,7 +169,7 @@ def differential_transcript_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png"
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -315,7 +316,7 @@ def expression_and_modification_analysis(args):
         comp_path = os.path.join(output_dir, comp_dir)
         mod_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod.tsv")
         annotation_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod_genes.tsv")
-        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_results.tsv")
+        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_diff_expression_results.tsv")
         mod_df = None
         exp_df = None
         if not os.path.exists(mod_file):
@@ -335,6 +336,7 @@ def expression_and_modification_analysis(args):
             print(f"Loaded: {comp_dir}")
             gene_expression_vs_modification_differcence_scatterplot(comparison_data, output_dir)
             expression_modification_correlation_scatterplot(comparison_data, output_dir)
+            plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, output_dir)
 
 
 

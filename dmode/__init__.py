@@ -44,7 +44,8 @@ from dmode.base_stats import (generate_PCA_Plot,
 
 from dmode.differential_expression_and_modification_analysis import (
     gene_expression_vs_modification_differcence_scatterplot,
-    expression_modification_correlation_scatterplot)
+    expression_modification_correlation_scatterplot,
+    plot_top50_genes_with_most_number_of_significant_modifications)
 from dmode.utility import convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
 import argparse
