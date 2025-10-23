@@ -9,6 +9,7 @@ import statsmodels.api as sm
 from scipy.stats import f, chi2, rankdata
 from tqdm import tqdm
 import os
+import argparse
 from dmode.differential_modification_analysis import (diff_gene_mod_cond_extract_significant_positions,
                                                     diff_gene_mod_cond_extract_significant_genes,
                                                     diff_gene_mod_cond_generate_volcano_plots,
@@ -40,11 +41,11 @@ from dmode.base_stats import (generate_PCA_Plot,
                               generate_modsite_barplot,
                               generate_modification_distribution_plot,
                               generate_modification_violin_plot,
-                              barplot_intersections_database)
+                              barplot_intersections_database,
+                              metagene_body_coverage)
 
 from dmode.differential_expression_and_modification_analysis import (
     gene_expression_vs_modification_differcence_scatterplot,
     expression_modification_correlation_scatterplot)
 from dmode.utility import convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
-import argparse

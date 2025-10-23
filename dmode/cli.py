@@ -54,10 +54,58 @@ import logging
 logging.getLogger().setLevel(logging.WARNING)
 
 
-
 ### Functions for gene based differential modification analysis between conditions ###
+
 def diff_gene_mod_fundamental_analysis(args):
-    print("### Extract differential modification sites ###")
+    """
+    Perform differential gene modification analysis based on input metadata or explicit data files.
+
+    This function initializes a `DmodE` analysis object, preprocesses the input data according to
+    the specified filters, and then performs condition-based differential modification extraction.
+    The user can either provide a metadata file describing samples and conditions, or directly
+    supply lists of data files and corresponding condition labels.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+        
+        metadata : str
+            Path to a tab-separated metadata file containing sample annotations.
+            If provided, this takes precedence over direct file inputs.
+        data_files : list of str
+            List of file paths to input data tables. Used if no metadata file is given.
+        conditions : list of str
+            Condition labels corresponding to the `data_files`. Used if no metadata file is given.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input files.
+        reference_levels : list of str
+            Reference levels for conditions to be used in differential analysis.
+        minimum_coverage : int or float
+            Minimum coverage threshold for including modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for inclusion.
+        output_folder : str
+            Directory path where output results will be saved.
+        pvalue_correction : str
+            Method used for p-value correction (e.g., 'bonferroni', 'fdr').
+
+    Returns
+    -------
+    DmodE
+        The `DmodE` object containing preprocessed data and results of the differential
+        modification analysis.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor data files with conditions are provided.
+
+    Notes
+    -----
+    - The function assumes that `DmodE` and `diff_gene_mod_cond_extraction` are available in the namespace.
+    - When both `metadata` and `data_files` are provided, the metadata input is prioritized.
+    """
     if args.metadata != "":
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
@@ -73,9 +121,84 @@ def diff_gene_mod_fundamental_analysis(args):
 
 
 
-
-
 def differential_gene_modification_condition_comparison(args):
+    """
+    Perform a full differential gene modification analysis and generate visual and tabular outputs.
+
+    This function runs the complete pipeline for identifying and visualizing differentially modified
+    positions between experimental conditions. It first executes the fundamental analysis using 
+    `diff_gene_mod_fundamental_analysis`, then produces volcano plots, extracts statistically 
+    significant modification sites, and maps them to annotated genes based on a provided GTF file.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+        
+        metadata : str
+            Path to a tab-separated metadata file describing sample information and conditions.
+        data_files : list of str
+            List of file paths to input data tables. Used if no metadata file is given.
+        conditions : list of str
+            Experimental condition labels corresponding to the `data_files`.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input files.
+        reference_levels : list of str
+            Reference condition levels used as baselines in the differential analysis.
+        minimum_coverage : int or float
+            Minimum coverage threshold for including modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for inclusion.
+        output_folder : str
+            Path to the output directory where all results and figures will be saved.
+        pvalue_correction : str
+            Statistical correction method for multiple testing (e.g., 'bonferroni', 'fdr').
+        alpha : float
+            Significance threshold for determining differential modification (e.g., 0.05).
+        chrom : str
+            Chromosome name for which to restrict analysis and plotting.
+            If empty (""), analysis is performed across all chromosomes.
+        gtf_file : str
+            Path to the GTF annotation file used to map significant sites to genes.
+
+    Returns
+    -------
+    None
+        The function saves all output plots and tables to disk within the specified
+        `output_folder`. The main analysis object (`DmodE_object`) is generated internally
+        but not returned.
+
+    Outputs
+    -------
+    - Volcano plots for each condition comparison:
+        * Combined across all chromosomes
+        * Individual plots per chromosome (if specified)
+    - Tables of significantly differentially modified positions
+    - Gene-level annotation of significant modification sites
+
+    Raises
+    ------
+    ValueError
+        If required input arguments for `diff_gene_mod_fundamental_analysis` are missing.
+
+    Notes
+    -----
+    - Volcano plots are saved at 500 DPI for publication-quality resolution.
+    - The function assumes that the following functions are available in the namespace:
+      `diff_gene_mod_fundamental_analysis`, 
+      `diff_gene_mod_cond_generate_volcano_plot_single_chr`, 
+      `diff_gene_mod_cond_generate_volcano_plots`, 
+      `diff_gene_mod_cond_extract_significant_positions`, 
+      `diff_gene_mod_cond_extract_significant_genes`, and `gtf_to_df`.
+    - Directory structure is automatically created if missing.
+
+    See Also
+    --------
+    diff_gene_mod_fundamental_analysis : Core preprocessing and statistical testing.
+    diff_gene_mod_cond_generate_volcano_plots : Multi-chromosome volcano plot generation.
+    diff_gene_mod_cond_extract_significant_positions : Extraction of significant loci.
+    diff_gene_mod_cond_extract_significant_genes : Gene annotation for significant sites.
+    """
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -149,9 +272,61 @@ def differential_gene_modification_condition_comparison(args):
 
 
 
-
 ### Functions for transcript based differential modification analysis between conditions ###
 def diff_transcript_mod_fundamental_analysis(args):
+    """
+    Perform fundamental differential transcript modification analysis.
+
+    This function initializes a `DmodE` object and conducts the core preprocessing and 
+    statistical analysis required to identify differentially modified transcript positions 
+    between experimental conditions. Input can be provided either through a metadata file 
+    describing samples and conditions or directly via lists of data files and condition labels.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+
+        metadata : str
+            Path to a tab-separated metadata file containing sample annotations.
+            If provided, this input takes precedence over explicit file lists.
+        data_files : list of str
+            List of file paths to per-sample transcript-level modification data.
+            Used if no metadata file is specified.
+        conditions : list of str
+            Condition labels corresponding to the `data_files`. Required if using direct input.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition levels used as baselines for differential analysis.
+        minimum_coverage : int or float
+            Minimum read coverage threshold required for a site to be included in the analysis.
+        minimum_mod_frequency : float
+            Minimum modification frequency required for inclusion of a site.
+        output_folder : str
+            Path to the directory where output results and intermediate data will be saved.
+        pvalue_correction : str
+            Statistical correction method applied to p-values (e.g., 'bonferroni', 'fdr').
+
+    Returns
+    -------
+    DmodE
+        A fully initialized `DmodE` object containing preprocessed transcript-level data
+        and results from the differential modification analysis.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor lists of data files and conditions are provided.
+
+    Notes
+    -----
+    - When both `metadata` and explicit file inputs are given, the metadata input is prioritized.
+    - The function depends on the presence of the following functions in the namespace:
+      `DmodE`, `diff_transcript_mod_cond_extraction`.
+    - This function only performs the core extraction and statistical testing;
+      visualization and downstream annotation steps should be handled separately.
+    """
     print("### Extract differential modification sites ###")
     if args.metadata != "":
         DmodE_object = DmodE()
@@ -172,6 +347,81 @@ def diff_transcript_mod_fundamental_analysis(args):
 
 
 def differential_transcript_modification_condition_comparison(args):
+    """
+    Perform differential transcript modification analysis and generate visual and tabular outputs.
+
+    This function executes the complete transcript-level differential modification workflow.
+    It performs preprocessing and statistical analysis using `diff_transcript_mod_fundamental_analysis`,
+    generates volcano plots for each condition comparison, extracts significantly modified transcript positions,
+    and associates them with annotated transcripts based on a provided GTF file.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample information and conditions.
+        data_files : list of str
+            List of file paths to input transcript-level modification data tables.
+            Used if no metadata file is provided.
+        conditions : list of str
+            Experimental condition labels corresponding to the `data_files`.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input files.
+        reference_levels : list of str
+            Reference condition levels used as baselines for differential analysis.
+        minimum_coverage : int or float
+            Minimum read coverage threshold required for inclusion of transcript sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold required for inclusion.
+        output_folder : str
+            Path to the output directory where all results and figures will be saved.
+        pvalue_correction : str
+            Statistical correction method for multiple testing (e.g., 'bonferroni', 'fdr').
+        alpha : float
+            Significance threshold for differential modification (e.g., 0.05).
+        chrom : str
+            Chromosome name for which to restrict analysis and plotting.
+            If empty (""), the analysis includes all transcripts.
+        gtf_file : str
+            Path to the GTF annotation file used to map significant positions to transcripts.
+
+    Returns
+    -------
+    None
+        The function saves all output plots and result tables to the specified `output_folder`.
+        The main analysis object (`DmodE_object`) is generated internally but not returned.
+
+    Outputs
+    -------
+    - Volcano plots for each condition comparison:
+        * Combined plot across all transcripts (if `chrom` is empty)
+    - Tables of significantly differentially modified transcript positions
+    - Transcript-level annotation of significant modification sites
+
+    Raises
+    ------
+    ValueError
+        If required input arguments for `diff_transcript_mod_fundamental_analysis` are missing.
+
+    Notes
+    -----
+    - Volcano plots are saved at 500 DPI to ensure publication-quality resolution.
+    - The following functions are assumed to exist in the namespace:
+      `diff_transcript_mod_fundamental_analysis`,
+      `diff_transcript_mod_cond_generate_volcano_plot_single_chr`,
+      `diff_transcript_mod_cond_extract_significant_positions`,
+      `diff_transcript_mod_cond_extract_significant_transcripts`, and `gtf_to_df`.
+    - The function automatically creates output directories if they do not exist.
+
+    See Also
+    --------
+    diff_transcript_mod_fundamental_analysis : Core preprocessing and statistical testing.
+    diff_transcript_mod_cond_generate_volcano_plot_single_chr : Single volcano plot generation.
+    diff_transcript_mod_cond_extract_significant_positions : Extraction of significant loci.
+    diff_transcript_mod_cond_extract_significant_transcripts : Transcript annotation of significant sites.
+    """
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -229,6 +479,64 @@ def differential_transcript_modification_condition_comparison(args):
 
 
 def initialize_gene_expression_analysis(args):
+    """
+    Initialize and preprocess data for differential gene expression analysis.
+
+    This function sets up a `DmodE` object and performs the preprocessing required for 
+    downstream differential gene expression analysis. It loads count data and condition 
+    metadata either from a tab-separated metadata file or directly from user-provided data files 
+    and condition labels. The output includes the preprocessed count matrix and the condition mapping.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample annotations and conditions.
+            If provided, this input takes precedence over explicit file and condition lists.
+        data_files : list of str
+            List of file paths to raw count tables or gene expression matrices.
+            Used if no metadata file is provided.
+        conditions : list of str
+            Experimental condition labels corresponding to the `data_files`.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition levels to be used as baselines in differential expression analysis.
+        output_folder : str
+            Path to the output directory where preprocessed data and intermediate results
+            will be saved.
+
+    Returns
+    -------
+    tuple
+        A tuple containing:
+        
+        DmodE_object : DmodE
+            The initialized `DmodE` analysis object containing loaded data and settings.
+        counts_df : pandas.DataFrame
+            The preprocessed gene expression count matrix used for downstream analysis.
+        condition_dict : dict
+            A dictionary mapping samples to experimental conditions.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor lists of data files and conditions are provided.
+
+    Notes
+    -----
+    - The function automatically prioritizes metadata-based input if both input types are provided.
+    - Preprocessing includes consistency checks for sample names and reference levels.
+    - The returned objects are suitable for immediate use in differential expression testing.
+    - The function assumes that `DmodE` and its method `diff_gene_exp_preprocess_data`
+      are available in the namespace.
+
+    See Also
+    --------
+    DmodE.diff_gene_exp_preprocess_data : Preprocessing routine for differential gene expression.
+    """
     DmodE_object = DmodE()
     if args.metadata != "":
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
@@ -243,6 +551,87 @@ def initialize_gene_expression_analysis(args):
 
 ### Functions for differential gene expression analysis between conditions ###
 def differential_gene_expression_analysis(args):
+    """
+    Perform differential gene expression analysis and generate visualization outputs.
+
+    This function executes the full gene-level differential expression (DE) workflow.
+    It initializes a `DmodE` object and preprocesses input data using 
+    `initialize_gene_expression_analysis`. Pairwise comparisons are then performed 
+    between all experimental conditions and specified reference levels. The function 
+    produces differential expression statistics and a series of publication-quality 
+    plots, including volcano plots, MA plots, and heatmaps.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample annotations and conditions.
+        data_files : list of str
+            List of file paths to raw count tables. Used if no metadata file is provided.
+        conditions : list of str
+            Experimental condition labels corresponding to the input data files.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input files.
+        reference_levels : list of str
+            Reference condition levels used as baselines for pairwise differential analysis.
+        output_folder : str
+            Directory where all results and generated plots will be saved.
+        alpha : float
+            Significance threshold (e.g., 0.05) used for adjusted p-values in DE testing.
+        gtf_file : str
+            Path to the GTF annotation file used to map gene IDs to genomic features.
+
+    Returns
+    -------
+    None
+        The function saves all result tables and visualization plots to the specified
+        `output_folder`. Intermediate data and the main `DmodE` object are not returned.
+
+    Outputs
+    -------
+    For each condition-vs-reference comparison, the following are generated:
+
+    - **Statistical results table** (`*_DE_results.tsv`)
+        Contains log2 fold changes, p-values, adjusted p-values, and gene annotations.
+    - **Volcano plot** (`*_volcano_plot.png`)
+        Depicts significance versus log2 fold change for each gene.
+    - **MA plot** (`*_MA_plot.png`)
+        Shows average expression (A) versus log2 fold change (M) to visualize systematic trends.
+    - **Heatmaps**
+        * `*_pairwise_heatmap.png` — top DE genes between each condition pair.
+        * `*_all_conditions_heatmap.png` — expression heatmap across all conditions.
+    - **Sample-to-sample correlation plot** (`*_sample_correlation.png`)
+        Displays pairwise expression correlations across samples.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor lists of data files and conditions are provided.
+
+    Notes
+    -----
+    - Pairwise DE comparisons are automatically generated between each experimental
+      condition and every reference condition defined in `args.reference_levels`.
+    - The function assumes the following helper functions are available:
+      `initialize_gene_expression_analysis`, `diff_exp_analysis`,
+      `diff_exp_volcano_plot`, `diff_exp_ma_plot`, 
+      `diff_exp_heatmap_pairwise`, `diff_exp_heatmap_all_conditions`, and
+      `diff_exp_sample_to_sample_plot`.
+    - All figures are saved at 500 DPI for publication-quality resolution.
+    - The `operational_level` is fixed to `"genome"` for gene-level analyses.
+
+    See Also
+    --------
+    initialize_gene_expression_analysis : Preprocesses data and initializes analysis.
+    diff_exp_analysis : Performs statistical differential expression testing.
+    diff_exp_volcano_plot : Generates volcano plots for DE results.
+    diff_exp_ma_plot : Creates MA plots.
+    diff_exp_heatmap_pairwise : Produces heatmaps for significant genes per comparison.
+    diff_exp_heatmap_all_conditions : Generates global expression heatmaps.
+    diff_exp_sample_to_sample_plot : Visualizes sample correlations based on expression data.
+    """
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
     conditions = list([str(key) for key in condition_dict.keys()])
     for reference in np.unique(args.reference_levels):
@@ -263,6 +652,65 @@ def differential_gene_expression_analysis(args):
 
                 
 def initialize_transcript_expression_analysis(args):
+    """
+    Initialize and preprocess data for differential transcript expression analysis.
+
+    This function sets up a `DmodE` object and performs preprocessing of transcript-level
+    expression data in preparation for downstream differential expression analysis.
+    Input can be supplied either as a metadata file containing sample-to-condition
+    mappings or as explicit lists of data files and condition labels.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace object containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing samples and experimental conditions.
+            If provided, this input takes precedence over direct file lists.
+        data_files : list of str
+            List of file paths to transcript-level expression matrices or count tables.
+            Used if no metadata file is provided.
+        conditions : list of str
+            Condition labels corresponding to the `data_files`. Required if using direct input.
+        samplenames : list of str
+            Optional list of sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition levels used as baselines for differential expression analysis.
+        output_folder : str
+            Directory path where preprocessed data and intermediate files will be saved.
+
+    Returns
+    -------
+    tuple
+        A tuple containing:
+
+        DmodE_object : DmodE
+            The initialized `DmodE` analysis object containing transcript-level expression data
+            and preprocessing parameters.
+        counts_df : pandas.DataFrame
+            A matrix of transcript-level expression counts for all samples.
+        condition_dict : dict
+            A dictionary mapping sample names to experimental conditions.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor explicit lists of data files and conditions are provided.
+
+    Notes
+    -----
+    - When both `metadata` and direct data file inputs are given, the metadata input is prioritized.
+    - This function only handles preprocessing and setup; statistical analysis and visualization
+      should be performed with downstream pipeline functions.
+    - The function assumes that `DmodE` and its method `diff_transcript_exp_preprocess_data`
+      are available in the namespace.
+
+    See Also
+    --------
+    DmodE.diff_transcript_exp_preprocess_data : Preprocessing routine for transcript-level differential expression.
+    differential_transcript_expression_analysis : Executes the full DE workflow including testing and visualization.
+    """
     DmodE_object = DmodE()
     if args.metadata != "":
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
@@ -277,6 +725,78 @@ def initialize_transcript_expression_analysis(args):
 
 ### Functions for differential transcript expression analysis between conditions ###
 def differential_transcript_expression_analysis(args):
+    """
+    Perform differential transcript expression analysis and generate visualization outputs.
+
+    This function executes the full workflow for transcript-level differential expression (DE)
+    analysis, including statistical testing, volcano and MA plots, pairwise and global heatmaps,
+    and sample-to-sample correlation visualization. It compares transcript expression between
+    reference and experimental conditions defined in the input arguments.
+
+    The function builds upon preprocessed data generated by
+    `initialize_transcript_expression_analysis`, runs statistical testing for all pairwise
+    combinations of conditions, and exports publication-ready figures and results tables.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample-to-condition mappings.
+        data_files : list of str
+            List of transcript-level expression data files (if no metadata file is provided).
+        conditions : list of str
+            Experimental conditions corresponding to the data files.
+        samplenames : list of str
+            Sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition(s) used as baseline(s) for differential expression testing.
+        alpha : float
+            Significance threshold for adjusted p-values (e.g., 0.05).
+        gtf_file : str
+            Path to a GTF annotation file for mapping transcript IDs to gene annotations.
+        output_folder : str
+            Directory in which all plots and result tables will be stored.
+
+    Returns
+    -------
+    None
+        The function saves analysis results and figures directly to disk; no object is returned.
+
+    Workflow
+    --------
+    1. Initializes and preprocesses transcript-level count data using `DmodE`.
+    2. Iterates over all pairwise combinations of reference and non-reference conditions.
+    3. Performs statistical testing via `diff_exp_analysis` to identify differentially expressed transcripts.
+    4. Generates and saves the following visualizations for each comparison:
+       - Volcano plots of log2 fold change vs. significance.
+       - MA plots of mean expression vs. log2 fold change.
+       - Pairwise condition heatmaps for significant transcripts.
+       - Global heatmap across all conditions.
+       - Sample-to-sample correlation plots for quality control.
+
+    Raises
+    ------
+    ValueError
+        If input arguments are incomplete or inconsistent (e.g., missing metadata or condition labels).
+
+    Notes
+    -----
+    - Differential expression is computed at the *transcriptome* level (`operational_level="transcriptome"`).
+    - Output figures and tables are saved to structured subdirectories within `args.output_folder`.
+    - Each pairwise comparison is labeled as `<condition>_VS_<reference>`.
+
+    See Also
+    --------
+    initialize_transcript_expression_analysis : Preprocessing of transcript-level expression data.
+    diff_exp_analysis : Core statistical testing routine for differential expression.
+    diff_exp_volcano_plot : Visualization of significant differential expression via volcano plots.
+    diff_exp_ma_plot : Visualization of mean expression vs. fold change.
+    diff_exp_heatmap_pairwise : Pairwise comparison heatmap.
+    diff_exp_heatmap_all_conditions : Global heatmap across all experimental conditions.
+    diff_exp_sample_to_sample_plot : Sample correlation heatmap for quality control.
+    """
     Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(args.conditions):
@@ -294,6 +814,89 @@ def differential_transcript_expression_analysis(args):
 
 
 def basic_statistics(args):
+    """
+    Compute and visualize fundamental statistics of gene-level RNA modification data.
+
+    This function performs exploratory and descriptive analyses on differential gene
+    modification data processed through the `DmodE` pipeline. It identifies all modification
+    types present across samples and generates multiple statistical and visualization
+    outputs, including PCA, UMAP, barplots, and violin plots for each detected modification
+    type. Optionally, it compares modification sites with external databases and computes
+    metagene coverage profiles.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample-to-condition mappings.
+        data_files : list of str
+            List of input data files containing per-gene or site-level modification frequencies.
+            Used when `metadata` is not provided.
+        conditions : list of str
+            Condition labels corresponding to the data files.
+        samplenames : list of str
+            Sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition(s) used for comparison in preprocessing.
+        minimum_coverage : int
+            Minimum read coverage threshold for including modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for site inclusion.
+        output_folder : str
+            Directory where all plots and result files will be saved.
+        pvalue_correction : str
+            Multiple testing correction method used in the preprocessing step.
+        rmbase_database_file : list of str
+            Optional list of database file paths for known RNA modification sites.
+            Each entry should follow the format `"ModType:/path/to/database.txt"`.
+        gtf_file : str
+            Path to a GTF annotation file for mapping genes and transcript features.
+
+    Returns
+    -------
+    None
+        The function saves all generated plots and results to the specified `output_folder`.
+        No Python objects are returned.
+
+    Workflow
+    --------
+    1. Preprocess modification data using `diff_gene_mod_fundamental_analysis`.
+    2. Identify all unique modification types present across conditions and samples.
+    3. For each detected modification type:
+       - Generate PCA and UMAP plots for sample clustering.
+       - Generate barplots and violin plots summarizing modification site distributions.
+       - Visualize genomic modification distributions across conditions.
+       - If RMBBase database paths are provided, compute overlaps between detected
+         modifications and known modification sites via `barplot_intersections_database`.
+    4. Compute metagene body coverage plots to visualize modification enrichment along gene bodies.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor explicit data file and condition lists are provided.
+
+    Notes
+    -----
+    - The function dynamically detects all modification types (e.g., m6A, m5C, ψU) present
+      in the dataset from the `modified base code` column.
+    - RMBBase database comparisons require specifying recognized modification type labels
+      (e.g., `"m6A"`, `"m5C"`, `"Um"`) mapped to internal base codes.
+    - The metagene coverage analysis uses normalization by maximum signal (`normalization="max"`)
+      and defaults to a minimum coverage filter of 3.
+
+    See Also
+    --------
+    diff_gene_mod_fundamental_analysis : Preprocess gene-level modification data.
+    generate_PCA_Plot : Principal Component Analysis visualization.
+    generate_UMAP_plot : UMAP dimensionality reduction visualization.
+    generate_modsite_barplot : Distribution summary of modification sites.
+    generate_modification_distribution_plot : Genome-wide distribution of modification frequencies.
+    generate_modification_violin_plot : Violin plots showing modification frequency variation.
+    barplot_intersections_database : Comparison of detected sites with known modification databases.
+    metagene_body_coverage : Compute modification coverage profiles along annotated genes.
+    """
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     ### determine possible modification types in all samples which have been preprocessed by condition
     present_modifications = []
@@ -329,25 +932,114 @@ def basic_statistics(args):
             print(rmbase_database)
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
     
-    if args.metadata != "":
-        data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
-        conditions = list(
-            pd.read_csv(args.metadata, sep="\t", header=0)["Condition"]
-        )
-        conditions = [str(i) for i in conditions]
-        samplenames = list(
-            pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
-        )
-        samplenames = [str(i) for i in samplenames]
-        metagene_body_coverage(gtf_file=args.gtf_file, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=3, mod_type="a", gene_id="", output_folder=args.output_folder)
+    for possible_mod_code in possible_modifications:
+        if args.metadata != "":
+            data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
+            conditions = list(
+                pd.read_csv(args.metadata, sep="\t", header=0)["Condition"]
+            )
+            conditions = [str(i) for i in conditions]
+            samplenames = list(
+                pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
+            )
+            samplenames = [str(i) for i in samplenames]
+            metagene_body_coverage(gtf_file=args.gtf_file, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            
+        else:
+            metagene_body_coverage(gtf_file=args.gtf_file, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
         
-    else:
-        metagene_body_coverage(gtf_file=args.gtf_file, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type="a", gene_id="", output_folder=args.output_folder)
-    
-    
+        
 
 
 def initialize_gene_expression_and_modification_analysis(args):
+    """
+    Initialize combined gene expression and modification analysis.
+
+    This function prepares both gene expression and RNA modification data for
+    integrated differential analysis using the `DmodE` framework. It preprocesses
+    read count and modification datasets, extracts differential modification sites,
+    and returns data structures required for downstream correlation or joint
+    expression–modification studies.
+
+    Input data can be provided either through metadata files (for both expression
+    and modification datasets) or as explicit lists of file paths and condition
+    labels.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata_modkit_file : str
+            Path to a metadata file describing samples and conditions for
+            RNA modification (modkit) data.
+        metadata_count_file : str
+            Path to a metadata file describing samples and conditions for
+            gene expression (count) data.
+        data_count_files : list of str
+            List of expression count files used if no metadata file is provided.
+        data_mod_bed_files : list of str
+            List of BED files containing per-site RNA modification data.
+        conditions : list of str
+            Experimental condition labels corresponding to the input samples.
+        samplenames : list of str
+            Sample names corresponding to the data files.
+        reference_levels : list of str
+            Reference condition(s) used as baseline(s) for both expression and
+            modification analysis.
+        minimum_coverage : int
+            Minimum read coverage required for a site to be included in
+            modification analysis.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for inclusion in analysis.
+        pvalue_correction : str
+            Method used for multiple testing correction of modification site
+            p-values (e.g., `"fdr_bh"`, `"bonferroni"`).
+        output_folder : str
+            Directory where intermediate and output files will be saved.
+
+    Returns
+    -------
+    tuple
+        A tuple containing:
+
+        DmodE_object : DmodE
+            The initialized analysis object containing both expression and
+            modification data.
+        counts_df : pandas.DataFrame
+            A gene-level expression matrix for all samples.
+        condition_dict : dict
+            A dictionary mapping sample names to experimental conditions.
+
+    Raises
+    ------
+    ValueError
+        If neither metadata files nor explicit file and condition lists are provided.
+
+    Workflow
+    --------
+    1. Initializes a `DmodE` object for managing both data types.
+    2. Preprocesses gene expression data using `diff_gene_exp_preprocess_data`.
+    3. Preprocesses modification data using `diff_gene_mod_preprocess_data`.
+    4. Extracts differential modification sites via `diff_gene_mod_cond_extraction`.
+    5. Returns the processed data structures for downstream analyses.
+
+    Notes
+    -----
+    - If both metadata-based and direct file input modes are provided, the metadata
+      files take precedence.
+    - The function prepares the data for joint analyses, such as correlating
+      expression changes with modification dynamics at the gene level.
+    - Differential modification extraction is performed automatically during
+      initialization to ensure the availability of processed results for subsequent
+      analyses.
+
+    See Also
+    --------
+    DmodE.diff_gene_exp_preprocess_data : Preprocessing routine for gene expression data.
+    DmodE.diff_gene_mod_preprocess_data : Preprocessing routine for RNA modification data.
+    diff_gene_mod_cond_extraction : Extraction of condition-specific differential modification sites.
+    """    
     print("### Extract differential modification sites ###")
     DmodE_object = DmodE()
     if args.metadata_modkit_file != "" and args.metadata_count_file:
@@ -364,6 +1056,111 @@ def initialize_gene_expression_and_modification_analysis(args):
 
 
 def expression_and_modification_analysis(args):
+    """
+    Perform integrated differential gene expression and RNA modification analysis.
+
+    This function executes the full workflow for joint differential analysis of 
+    gene expression and RNA modification data across experimental conditions. It 
+    initializes the analysis using `initialize_gene_expression_and_modification_analysis()`,
+    generates differential modification volcano plots, extracts and annotates significant
+    modification sites, performs differential gene expression testing, and integrates both
+    result types into combined correlation and visualization outputs.
+
+    The analysis supports both metadata-driven and direct file-based modes of input.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata_modkit_file : str
+            Path to a tab-separated metadata file describing sample names, file paths,
+            and conditions for RNA modification (modkit) data.
+        metadata_count_file : str
+            Path to a metadata file describing sample names, file paths,
+            and conditions for expression (count) data.
+        data_count_files : list of str
+            List of count matrix file paths if no metadata file is provided.
+        data_mod_bed_files : list of str
+            List of BED files with per-site RNA modification frequencies.
+        conditions : list of str
+            Experimental condition labels corresponding to each sample.
+        samplenames : list of str
+            Sample names for input files.
+        reference_levels : list of str
+            Condition(s) used as baseline for both expression and modification analysis.
+        chrom : str
+            Chromosome name to restrict modification plots and site extraction to,
+            or empty string `""` to process all chromosomes.
+        gtf_file : str
+            Path to a GTF file used for mapping modification sites to gene coordinates.
+        output_folder : str
+            Directory for saving all generated figures and result tables.
+        alpha_modification : float
+            Significance threshold (p-value) for identifying differentially modified positions.
+        alpha_expression : float
+            Significance threshold (adjusted p-value) for differential expression testing.
+        minimum_coverage : int
+            Minimum read coverage threshold for inclusion of modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency required for analysis.
+        pvalue_correction : str
+            Method for multiple testing correction of modification p-values
+            (e.g., "fdr_bh", "bonferroni").
+
+    Workflow
+    --------
+    1. **Initialization** — Calls 
+       `initialize_gene_expression_and_modification_analysis()` 
+       to preprocess count and modification data.
+    2. **Modification Analysis**
+       - Generates volcano plots of differential modification per condition comparison.
+       - Extracts significant modification sites by condition and chromosome.
+       - Annotates sites with gene identifiers using a GTF file.
+    3. **Expression Analysis**
+       - Performs differential expression analysis for each pairwise comparison.
+       - Generates volcano, MA, and heatmap plots for expression data.
+       - Creates sample-to-sample correlation plots.
+    4. **Integration**
+       - Loads generated per-comparison result files.
+       - Merges modification, expression, and gene annotation data.
+       - Generates combined scatterplots showing expression vs. modification differences.
+       - Computes correlation and regression plots where possible.
+
+    Returns
+    -------
+    None
+        Results are written to the specified output folder, including:
+
+        - Volcano and MA plots for both expression and modification analyses.
+        - Gene-level heatmaps across conditions.
+        - Annotated tables of significant modification sites.
+        - Correlation scatterplots comparing gene expression and modification changes.
+
+    Raises
+    ------
+    ValueError
+        If neither metadata files nor explicit file paths and conditions are provided.
+    FileNotFoundError
+        If required differential analysis output files are missing in the output directory.
+
+    Notes
+    -----
+    - Each condition pair is processed independently to produce both expression and 
+      modification differential results.
+    - Chromosome-specific analyses can be restricted using `--chrom <chromosome>`.
+    - Integrated correlation analyses require both differential expression and 
+      modification results to be successfully generated.
+
+    See Also
+    --------
+    initialize_gene_expression_and_modification_analysis : Prepares inputs for this workflow.
+    diff_gene_mod_cond_generate_volcano_plot_single_chr : Generates single-chromosome volcano plots.
+    diff_gene_mod_cond_extract_significant_positions : Extracts significantly modified sites.
+    diff_exp_analysis : Performs differential expression testing.
+    expression_modification_correlation_scatterplot : Computes and plots gene-level correlations.
+    gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
+    """
     print("### Combined differential expression and modification analysis between conditions ###")
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
     print("### Generate volcano plots ###")
@@ -495,7 +1292,22 @@ def main():
     subparsers = parser.add_subparsers(dest="command", required=True)
     
     ## Basic statistics of modification data ##
-    basic_statistics_parser = subparsers.add_parser("basic_statistics", help="Compute basic statistics of samples")
+    basic_statistics_parser = subparsers.add_parser("basic_statistics",
+                                                    help="Compute basic statistics of samples",
+                                                    description="""
+                                                    Compute and visualize fundamental statistics of gene-level RNA modifications.
+
+                                                    This function performs exploratory analyses on differential gene modification data.
+                                                    It identifies all modification types across samples, generates PCA, UMAP,
+                                                    barplots, violin plots, and genome-wide modification distributions. Optionally,
+                                                    it compares detected sites to known RNA modification databases and computes
+                                                    metagene coverage profiles.
+
+                                                    Input can be provided via metadata files or direct file lists. Results are
+                                                    saved to the specified output folder.
+                                                    """,
+                                                    formatter_class=argparse.RawTextHelpFormatter
+                                                )
     basic_statistics_parser.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
@@ -522,7 +1334,7 @@ def main():
         default=[]
     )
     basic_statistics_parser.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a thershold for statistical tests",
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
         default=0.01
     )
     basic_statistics_parser.add_argument(
@@ -561,7 +1373,20 @@ def main():
     basic_statistics_parser.set_defaults(func=basic_statistics)
 
     #### Parser for differential genome based modification analysis between conditions ####
-    diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_genome_modification_condition_comparison", help="Determines differential modification sites between conditions and generates volcano plots.")
+    diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_gene_modification_analysis", 
+                                                                help="Determines differential modification sites between conditions and generates volcano plots.",
+                                                                description="""
+                                                                Perform differential gene modification analysis across conditions.
+
+                                                                This function identifies significantly modified positions at the gene level
+                                                                between experimental conditions. It generates volcano plots (per chromosome
+                                                                or genome-wide), extracts significant modification sites, and annotates them
+                                                                with gene IDs. Results are saved to the specified output folder for downstream
+                                                                interpretation.
+
+                                                                Input can be provided via a metadata file or direct BED files with modification data.
+                                                                """,
+                                                                formatter_class=argparse.RawTextHelpFormatter)
     diff_gene_mod_cond_comparison_parser.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
@@ -588,7 +1413,7 @@ def main():
         default=[]
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a thershold for statistical tests",
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
         default=0.01
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
@@ -623,7 +1448,20 @@ def main():
 
 
     ####Parser for differential transcriptome based modification analysis between conditions ####
-    diff_transcript_mod_cond_comparison_parser = subparsers.add_parser("diff_transcript_modification_condition_comparison", help="Determines differential modification sites between conditions and generates volcano plots.")
+    diff_transcript_mod_cond_comparison_parser = subparsers.add_parser("diff_transcript_modification", 
+                                                                    help="Determines differential modification sites between conditions and generates volcano plots.",
+                                                                    description="""
+                                                                    Perform differential transcript modification analysis across conditions.
+
+                                                                    This function identifies significantly modified positions at the transcript level
+                                                                    between experimental conditions. It generates volcano plots (all transcripts
+                                                                    together or per chromosome), extracts significant modification sites, and
+                                                                    annotates them with transcript IDs. Results are saved to the specified output
+                                                                    folder for downstream interpretation.  
+                                                                    Input can be provided via a metadata file or direct BED files with modification data.
+                                                                    """,
+                                                                    formatter_class=argparse.RawTextHelpFormatter
+                                                                    )
     diff_transcript_mod_cond_comparison_parser.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
@@ -651,7 +1489,7 @@ def main():
     )
     diff_transcript_mod_cond_comparison_parser.add_argument(
         "--alpha", "-a", dest="alpha", type=float, 
-        help="Provide a thershold for statistical tests",
+        help="Provide a threshold for statistical tests",
         default=0.01
     )
     diff_transcript_mod_cond_comparison_parser.add_argument(
@@ -689,7 +1527,20 @@ def main():
 
 
     ####Parser for differential gene expression analysis between conditions ####
-    diff_gene_exp_cond_comparison_parser = subparsers.add_parser("diff_gene_expression_analysis", help="Pydeseq2 based differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_gene_exp_cond_comparison_parser = subparsers.add_parser("diff_gene_expression",
+                                                                help="Pydeseq2 based differential gene expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.",
+                                                                description="""
+                                                                Perform differential gene expression analysis across conditions.
+
+                                                                This function computes gene-level differential expression using input count
+                                                                matrices or metadata files. It performs statistical testing for all pairwise
+                                                                comparisons of conditions, generates volcano and MA plots, pairwise and global
+                                                                heatmaps, and sample-to-sample correlation plots. Results are saved to the
+                                                                specified output folder for downstream interpretation.
+
+                                                                Input can be provided via metadata files or direct count matrices.
+                                                                """,
+                                                                formatter_class=argparse.RawTextHelpFormatter)
     diff_gene_exp_cond_comparison_parser.add_argument(
         "--metadata", "-m", dest="metadata", type= str,
         help="Path to metadatafile carrying the columns File, Sample and Condition",
@@ -734,7 +1585,21 @@ def main():
 
 
     #### Differential transcript expression analysis between conditions ####
-    diff_transcript_exp_cond_comparison_parser = subparsers.add_parser("diff_transcript_expression_analysis", help="Pydeseq2 based differential transcript expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.")
+    diff_transcript_exp_cond_comparison_parser = subparsers.add_parser("diff_transcript_expression",
+                                                                    help="Pydeseq2 based differential transcript expression analysis between conditions and generates volcano plots, heatmaps and sample to sample plots.",
+                                                                    description="""
+                                                                    Perform differential transcript expression analysis across conditions.
+
+                                                                    This function computes transcript-level differential expression using input
+                                                                    count matrices or metadata files. It performs statistical testing for all
+                                                                    pairwise comparisons of conditions, generates volcano and MA plots, pairwise
+                                                                    and global heatmaps, and sample-to-sample correlation plots. Results are saved
+                                                                    to the specified output folder for downstream interpretation.
+
+                                                                    Input can be provided via metadata files or direct count matrices.
+                                                                    """,
+                                                                    formatter_class=argparse.RawTextHelpFormatter
+                                                                    )
 
     diff_transcript_exp_cond_comparison_parser.add_argument(
         "--metadata","-m",dest="metadata",type= str,
@@ -779,7 +1644,19 @@ def main():
 
     
     ## Expression and modification analysis (Genome based)##
-    expression_and_modification_analysis_parser = subparsers.add_parser("expression_and_modification_analysis", help="Combined differential expression and modification analysis between conditions")
+    expression_and_modification_analysis_parser = subparsers.add_parser("diff_gene_expression_and_modification", 
+                                                                        help="Combined differential expression and modification analysis between conditions",
+                                                                        description="""Perform integrated differential gene expression and RNA modification analysis.
+
+                                                                        This function executes the full workflow for joint analysis of gene expression
+                                                                        and RNA modification across experimental conditions. It generates differential
+                                                                        expression and modification results, plots (volcano, MA, heatmaps), and
+                                                                        correlation analyses between gene expression changes and modification dynamics.
+
+                                                                        Input can be provided via metadata files or explicit file lists. Results are
+                                                                        written to the specified output folder.
+                                                                        """,
+                                                                        formatter_class=argparse.RawTextHelpFormatter)
 
     expression_and_modification_analysis_parser.add_argument(
         "--metadata_count_file","-m",dest="metadata_count_file",type= str,
@@ -820,11 +1697,11 @@ def main():
         default=[]
     )
     expression_and_modification_analysis_parser.add_argument(
-        "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a thershold for statistical tests on differential modification",
+        "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
         default=0.01
     )
     expression_and_modification_analysis_parser.add_argument(
-        "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a thershold for statistical tests on differential expression",
+        "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
         default=0.01
     )
     expression_and_modification_analysis_parser.add_argument(
@@ -861,3 +1738,16 @@ def main():
     # Parse and run
     args = parser.parse_args()
     args.func(args)
+
+
+# # Mandatory arguments
+# mandatory_group = parser.add_argument_group("Mandatory arguments")
+# mandatory_group.add_argument("--metadata", type=str, help="Metadata file for samples", required=True)
+# mandatory_group.add_argument("--gtf_file", type=str, help="GTF annotation file", required=True)
+# mandatory_group.add_argument("--output_folder", type=str, help="Directory to save results", required=True)
+
+# # Optional arguments
+# optional_group = parser.add_argument_group("Optional arguments")
+# optional_group.add_argument("--alpha_expression", type=float, default=0.05, help="Significance threshold for expression")
+# optional_group.add_argument("--alpha_modification", type=float, default=0.05, help="Significance threshold for modification")
+# optional_group.add_argument("--chrom", type=str, default="", help="Chromosome to restrict analysis (default: all)")

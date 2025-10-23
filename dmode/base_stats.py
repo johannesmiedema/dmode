@@ -349,7 +349,7 @@ def generate_modification_distribution_plot(
         condition = meta_dict[sample]
         if len(mod_values) > 1:
             sns.kdeplot(mod_values, ax=ax, label=condition, color=condition_palette.get(condition, None), linewidth=2, alpha=0.7)
-    ax.set_xlabel("Modification Level", fontsize=16)
+    ax.set_xlabel(f"{modification_name} frequency", fontsize=16)
     ax.set_ylabel("Density", fontsize=16)
     # Only show unique conditions in legend
     handles, labels = ax.get_legend_handles_labels()
@@ -433,7 +433,7 @@ def generate_modification_violin_plot(
         linewidth=1.2
     )
     ax.set_xlabel("Sample", fontsize=16)
-    ax.set_ylabel("Modification Level", fontsize=16)
+    ax.set_ylabel(f"{modification_name} frequency", fontsize=16)
     # Add a legend for conditions
     from matplotlib.patches import Patch
     legend_handles = [Patch(facecolor=color, label=cond) for cond, color in condition_palette.items()]
@@ -794,7 +794,7 @@ def metagene_stacked_barplot(df):
 
     return fig, fig2
 
-def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = "max", gene_id = "", mod_type="", coverage_filter = 3, count_type="inclusive"):
+def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = "max", gene_id = "", mod_type="", coverage_filter = 0, count_type="inclusive"):
     df = df.sort("Gene_id")
     if gene_id != "":
         df = df.filter(pl.col("Gene_id") == gene_id)
@@ -975,7 +975,7 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
     return fig
 
 
-def metagene_body_coverage(gtf_file, data_files, conditions, samplenames, normalization="max", coverage_filter=3, mod_type="a", gene_id="", output_folder=""):
+def metagene_body_coverage(gtf_file, data_files, conditions, samplenames, normalization="max", coverage_filter=0, mod_type="", gene_id="", output_folder=""):
     gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file)
 
     # Keep only necessary columns to reduce memory
