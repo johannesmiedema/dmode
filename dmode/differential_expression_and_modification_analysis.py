@@ -257,7 +257,7 @@ def expression_modification_correlation_scatterplot(
         output_dir: str,
         log2fc_threshold: float = 0
 ):
-    
+
     """
     Plots a scatterplot comparing gene expression and modification differences per quadrant (1. LOG2FC > 0 & MOD_DIFF > 0, 2. LOG2FC < 0 & MOD_DIFF < 0, 3. LOG2FC > 0 & MOD_DIFF < 0, 4. LOG2FC < 0 & MOD_DIFF > 0),
     only for significant genes/modifications (padj < 0.05)

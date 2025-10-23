@@ -357,8 +357,9 @@ class DmodE:
             print(self.diff_gene_exp_conditions)
             print(self.diff_gene_exp_samplenames)
             
-        for data_file,condition in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
+        for data_file,condition,sample in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions,self.diff_gene_exp_samplenames):
+            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
+            
         self.diff_gene_exp_reference_levels = reference_levels
         self.diff_gene_exp_comparisons = []
         for ref_level in self.diff_gene_exp_reference_levels:
@@ -392,13 +393,13 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_transcript_exp_conditions = [str(i) for i in self.diff_transcript_exp_conditions]
-            self.diff_gene_exp_samplenames = list(
+            self.diff_transcript_exp_samplenames = list(
                 pd.read_csv(metadata, sep="\t", header=0)["Sample"]
             )
-            self.diff_gene_exp_samplenames = [str(i) for i in self.diff_gene_exp_samplenames]
+            self.diff_transcript_exp_samplenames = [str(i) for i in self.diff_transcript_exp_samplenames]
             
-        for data_file,condition in zip(self.diff_transcript_exp_data_files,self.diff_transcript_exp_conditions):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\n###\n")
+        for data_file,condition,sample in zip(self.diff_transcript_exp_data_files,self.diff_transcript_exp_conditions, self.diff_transcript_exp_samplenames):
+            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
 
 
         self.diff_transcript_exp_reference_levels = reference_levels
@@ -415,7 +416,7 @@ class DmodE:
         # Read all files
         self.diff_transcript_exp_count_df, self.diff_transcript_exp_conditions_df = merge_single_sample_salmon_count_tables(input_files = self.diff_transcript_exp_data_files,
                                                                                                                             conditions = self.diff_transcript_exp_conditions, 
-                                                                                                                            samplenames = samplenames, 
+                                                                                                                            samplenames = self.diff_transcript_exp_samplenames, 
                                                                                                                             output_folder=output_folder) 
         return self.diff_transcript_exp_count_df, self.diff_transcript_exp_conditions_df
     
