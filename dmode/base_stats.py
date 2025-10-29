@@ -754,6 +754,10 @@ def metagene_stacked_barplot(df):
     ax2.set_ylabel("Relative modification site abundance")
     ax.set_xlabel("Sample")
     ax2.set_xlabel("Sample")
+    ax.tick_params(axis='both', which='major', labelsize=10)
+    ax.tick_params(axis='both', which='minor', labelsize=10)
+    ax2.tick_params(axis='both', which='major', labelsize=10)
+    ax2.tick_params(axis='both', which='minor', labelsize=10)
     # --------------------------
     # 2. Per-condition barplots
     # --------------------------
@@ -791,7 +795,9 @@ def metagene_stacked_barplot(df):
     ax.set_xlabel("Condition")
     ax2.set_xlabel("Condition")
     ax.tick_params(axis='both', which='major', labelsize=10)
-    ax.tick_params(axis='both', which='minor', labelsize=8)
+    ax.tick_params(axis='both', which='minor', labelsize=10)
+    ax2.tick_params(axis='both', which='major', labelsize=10)
+    ax2.tick_params(axis='both', which='minor', labelsize=10)
     plt.tight_layout()
     return fig, fig2
 
