@@ -109,6 +109,8 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_gene_mod_conditions = [str(i) for i in self.diff_gene_mod_conditions]
+            
+            
             self.diff_gene_mod_samplenames = list(
                 pd.read_csv(metadata, sep="\t", header=0)["Sample"]
             )
@@ -250,7 +252,8 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Condition"]
             )
             self.diff_transcript_mod_conditions = [str(i) for i in self.diff_transcript_mod_conditions]
-            self.diff_transcript_mod_conditions = list(
+            
+            self.diff_transcript_mod_samplenames = list(
                 pd.read_csv(metadata, sep="\t", header=0)["Sample"]
             )
             self.diff_transcript_mod_samplenames = [str(i) for i in self.diff_transcript_mod_samplenames]

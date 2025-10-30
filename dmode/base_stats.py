@@ -720,7 +720,6 @@ def prepare_gene_body_coverage(gtf_file):
 
 
 def metagene_stacked_barplot(df):
-    print(df)
     #Set ticklabel format to prevent scietific numbering on y axis
     #plt.ticklabel_format(style='plain', axis='both')
     # --- Create consistent color mapping for features ---
@@ -755,6 +754,10 @@ def metagene_stacked_barplot(df):
     ax2.set_ylabel("Relative modification site abundance")
     ax.set_xlabel("Sample")
     ax2.set_xlabel("Sample")
+    ax.tick_params(axis='both', which='major', labelsize=10)
+    ax.tick_params(axis='both', which='minor', labelsize=10)
+    ax2.tick_params(axis='both', which='major', labelsize=10)
+    ax2.tick_params(axis='both', which='minor', labelsize=10)
     # --------------------------
     # 2. Per-condition barplots
     # --------------------------
@@ -773,7 +776,7 @@ def metagene_stacked_barplot(df):
     bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
     relative_bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
 
-    fig2, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(10, 10))
+    fig2, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(15, 15))
 
     seen_features = set()
 
@@ -791,7 +794,11 @@ def metagene_stacked_barplot(df):
     ax2.set_ylabel("Relative modification site abundance")
     ax.set_xlabel("Condition")
     ax2.set_xlabel("Condition")
-
+    ax.tick_params(axis='both', which='major', labelsize=10)
+    ax.tick_params(axis='both', which='minor', labelsize=10)
+    ax2.tick_params(axis='both', which='major', labelsize=10)
+    ax2.tick_params(axis='both', which='minor', labelsize=10)
+    plt.tight_layout()
     return fig, fig2
 
 def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = "max", gene_id = "", mod_type="", coverage_filter = 0, count_type="inclusive"):
@@ -817,6 +824,7 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
             exon_CDS_boundaries = []
             exon_UTR3_boundaries = []
             for row in condition_df.iter_rows(named=True):
+                #Extract relevant info from row
                 feature = row["Feature"]
                 start_mod = row["Start"]
                 start_gene = row["Start_gene"]
@@ -827,57 +835,120 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
                 nnocall = row["Nnocall"]
                 sample = row["Sample"]
                 fail = row["Nfail"]
+                strand = row["Strand"]
                 coverage = nvalid + nnocall + fail 
+                if strand == "-":
+                    ##########################################################
+                    ## Example of reverse strand adjustment                  #
+                    ## Reads are mapped 5' to 3' on the forward strand       # 
+                    ## 3'UTR has lower coordinates than CDS and 5'UTR        #
+                    ## Thus, need to invert positions                        # 
+                    ## The end of 5'UTR must become position 0 and           #
+                    ## the start of 3'UTR the full length of the gene body   #
+                    ## 950 -- 5'UTR -- mod at 1000 -- 1200                   #
+                    ## Mod position -> 1200 - 1000 == 200                    #
+                    ## 5'UTR start -> 0 or (1200 - 1200)                     #
+                    ## 5'UTR end -> 1200 - 950 == 250                        #
+                    ##########################################################
+                    #Prepare copies of values
+                    end_full_body_temp = int(end_full_body)
+                    start_full_body_temp = int(start_full_body)
+                    start_mod_temp = int(start_mod)
+                    start_gene_temp = int(start_gene)
+                    end_gene_temp = int(end_gene)
+                    #Change values
+                    end_full_body = end_full_body_temp - start_full_body_temp
+                    start_full_body = 0
+                    start_mod = end_full_body_temp - start_mod_temp
+                    start_gene = end_full_body_temp - start_gene_temp
+                    end_gene = end_full_body_temp - end_gene_temp
+                    length = end_full_body_temp - start_full_body_temp
+                    
+                elif strand == "+":
+                    ######################################################
+                    ## Example of forward strand adjustment              #
+                    ## Reads are mapped 5' to 3' on the forward strand   #
+                    ## 5'UTR has lower coordinates than CDS and 3'UTR    #
+                    ## Thus, need to shift positions to start at 0       #
+                    ## 100 -- mod at 300 -- 5'UTR -- 350                 #
+                    ## Mod position -> 300 - 100 == 200                  #
+                    ## 5'UTR start -> 0 or (100 - 100)                   # 
+                    ## 5'UTR end -> 350 - 100 == 250                     #
+                    ######################################################
+                    #Prepare copies of values
+                    end_full_body_temp = int(end_full_body)
+                    start_full_body_temp = int(start_full_body)
+                    start_mod_temp = int(start_mod)
+                    start_gene_temp = int(start_gene)
+                    end_gene_temp = int(end_gene)
+                    end_full_body = end_full_body_temp - start_full_body_temp
+                    #Change values
+                    start_full_body = 0
+                    start_mod = start_mod_temp - start_full_body_temp
+                    start_gene = start_gene_temp - start_full_body_temp
+                    end_gene = end_gene_temp - start_full_body_temp
+                    length = end_full_body_temp - start_full_body_temp
+                #Positions were adjusted, now proceed as normal
+                rel_position = ((start_mod - start_full_body) / (length))
+                rel_exon_start = ((start_gene - start_full_body) / (length))
+                rel_exon_end = ((end_gene - start_full_body) / (length))
+                
+                #Define shift for concatenated array (5'UTR, CDS, 3'UTR)
                 if feature == "5'UTR":
-                    single_counter[int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR5_dim)] += 1
-                    if single_coverage_counter[int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR5_dim)] == 0 and last_sample == sample:
-                        last_sample = sample
-                        single_coverage_counter[int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR5_dim)] += coverage
-                    exon_start = int(((start_gene - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)
-                    exon_end = int(((end_gene - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)
+                    shift = 0
+                    dim = UTR5_dim
+                elif feature == "CDS":
+                    shift = UTR5_dim
+                    dim = CDS_dim
+                elif feature == "3'UTR":
+                    shift = UTR5_dim + CDS_dim
+                    dim = UTR3_dim
+                
+                # Augment modification counter arrays
+                single_counter[shift + int(rel_position * dim) - 1] += 1
+                if single_coverage_counter[shift + int(rel_position * dim) - 1] == 0 or last_sample != sample:
+                    last_sample = sample
+                    single_coverage_counter[shift + int(rel_position * dim) - 1] += coverage
+                exon_start = max(shift + int(rel_exon_start * dim) - 1,0)
+                exon_end = max(shift + int(rel_exon_end * dim) - 1, 0)
+                
+                #Define exon boundaries for exclusive counting
+                if feature == "5'UTR":
                     if (exon_start,exon_end) not in exon_UTR5_boundaries:
                         exon_UTR5_boundaries.append((exon_start,exon_end))             
                 elif feature == "CDS":
-                    single_counter[UTR5_dim + int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)] += 1
-                    if single_coverage_counter[int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR5_dim)] == 0 and last_sample == sample:
-                        last_sample = sample
-                        single_coverage_counter[UTR5_dim + int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)] += coverage
-                    #Keep track of single exons
-                    exon_start = UTR5_dim + int(((start_gene - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)
-                    exon_end = UTR5_dim + int(((end_gene - start_full_body) / (end_full_body - start_full_body)) * CDS_dim)
                     if (exon_start,exon_end) not in exon_CDS_boundaries:
-                        exon_CDS_boundaries.append((exon_start,exon_end))
+                        exon_CDS_boundaries.append((exon_start,exon_end))             
                 elif feature == "3'UTR":
-                    single_counter[UTR5_dim + CDS_dim + int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR3_dim)] += 1
-                    if single_coverage_counter[int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR3_dim)] == 0 and last_sample == sample:
-                        last_sample = sample
-                        single_coverage_counter[UTR5_dim + CDS_dim + int(((start_mod - start_full_body) / (end_full_body - start_full_body)) * UTR3_dim)] += coverage
-                    exon_start = UTR5_dim + CDS_dim + int(((start_gene - start_full_body) / (end_full_body - start_full_body)) * UTR3_dim)
-                    exon_end = UTR5_dim + CDS_dim + int(((end_gene - start_full_body) / (end_full_body - start_full_body)) * UTR3_dim)
                     if (exon_start,exon_end) not in exon_UTR3_boundaries:
-                        exon_UTR3_boundaries.append((exon_start,exon_end)) 
+                        exon_UTR3_boundaries.append((exon_start,exon_end))
+            
+            #Sort all exon boundaries by ascending start positions
+            exon_UTR5_boundaries = sorted(exon_UTR5_boundaries, key=lambda x: x[0])
+            exon_CDS_boundaries = sorted(exon_CDS_boundaries, key=lambda x: x[0])
+            exon_UTR3_boundaries = sorted(exon_UTR3_boundaries, key=lambda x: x[0]) 
                         
             if count_type == "exclusive":
                 UTR5_split_counter = []
                 UTR5_split_coverage_counter = []
-                if len(exon_UTR5_boundaries) == 0:
-                    continue
                 for exon in exon_UTR5_boundaries:
                     exon_start = exon[0]
                     exon_end = exon[1]
-                    UTR5_split_counter  = UTR5_split_counter  + list(single_counter[exon_start:exon_end + 1])
+                    UTR5_split_counter  = UTR5_split_counter + list(single_counter[exon_start:exon_end + 1])
                     UTR5_split_coverage_counter = UTR5_split_coverage_counter + list(single_coverage_counter[exon_start:exon_end + 1])
-                original_size = np.linspace(0, 1, num=len(UTR5_split_counter ))
+                original_size = np.linspace(0, 1, num=len(UTR5_split_counter))
                 target_size = np.linspace(0, 1, num=UTR5_dim)
-                UTR5_split_counter  = np.interp(target_size, original_size, UTR5_split_counter )
-                UTR5_split_coverage_counter = np.interp(target_size, original_size, UTR5_split_coverage_counter)
-                single_counter[0:UTR5_dim] = UTR5_split_counter 
-                single_coverage_counter[0:UTR5_dim] = UTR5_split_coverage_counter 
+                if len(UTR5_split_counter) == 0:
+                    UTR5_split_counter = [0] * UTR5_dim
+                    UTR5_split_coverage_counter = [0] * UTR5_dim
+                else:
+                    UTR5_split_counter  = np.interp(target_size, original_size, UTR5_split_counter)
+                    UTR5_split_coverage_counter = np.interp(target_size, original_size, UTR5_split_coverage_counter)
+                    single_counter[0:UTR5_dim] = UTR5_split_counter 
+                    single_coverage_counter[0:UTR5_dim] = UTR5_split_coverage_counter 
 
                 CDS_split_counter = []
                 CDS_split_coverage_counter = []
-                if len(exon_CDS_boundaries) == 0:
-                    continue
                 for exon in exon_CDS_boundaries:
                     exon_start = exon[0]
                     exon_end = exon[1]
@@ -885,10 +956,14 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
                     CDS_split_coverage_counter = CDS_split_coverage_counter + list(single_coverage_counter[exon_start:exon_end + 1])
                 original_size = np.linspace(0, 1, num=len(CDS_split_counter))
                 target_size = np.linspace(0, 1, num=CDS_dim)
-                CDS_split_counter = np.interp(target_size, original_size, CDS_split_counter)
-                CDS_split_coverage_counter = np.interp(target_size, original_size, CDS_split_coverage_counter)
-                single_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_counter
-                single_coverage_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_coverage_counter     
+                if len(CDS_split_counter) == 0:
+                    CDS_split_counter = [0]*CDS_dim
+                    CDS_split_coverage_counter = [0]*CDS_dim
+                else:
+                    CDS_split_counter = np.interp(target_size, original_size, CDS_split_counter)
+                    CDS_split_coverage_counter = np.interp(target_size, original_size, CDS_split_coverage_counter)
+                    single_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_counter
+                    single_coverage_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_coverage_counter     
                 
                 
                 UTR3_split_counter = []
@@ -902,10 +977,14 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
                     UTR3_split_coverage_counter = UTR3_split_coverage_counter + list(single_coverage_counter[exon_start:exon_end + 1])
                 original_size = np.linspace(0, 1, num=len(UTR3_split_counter ))
                 target_size = np.linspace(0, 1, num=UTR3_dim)
-                UTR3_split_counter  = np.interp(target_size, original_size, UTR3_split_counter )
-                UTR3_split_coverage_counter = np.interp(target_size, original_size, UTR3_split_coverage_counter)
-                single_counter[UTR5_dim + CDS_dim:UTR5_dim + CDS_dim + UTR3_dim] = UTR3_split_counter 
-                single_coverage_counter[UTR5_dim + CDS_dim:UTR5_dim + CDS_dim + UTR3_dim] = UTR3_split_coverage_counter    
+                if len(UTR3_split_counter) == 0:
+                   UTR3_split_counter = [0]*UTR3_dim
+                   UTR3_split_coverage_counter = [0]*UTR3_dim
+                else:
+                    UTR3_split_counter  = np.interp(target_size, original_size, UTR3_split_counter )
+                    UTR3_split_coverage_counter = np.interp(target_size, original_size, UTR3_split_coverage_counter)
+                    single_counter[UTR5_dim + CDS_dim:UTR5_dim + CDS_dim + UTR3_dim] = UTR3_split_counter 
+                    single_coverage_counter[UTR5_dim + CDS_dim:UTR5_dim + CDS_dim + UTR3_dim] = UTR3_split_coverage_counter    
 
             if normalization == "max":
                 single_counter_max = max(single_counter)
@@ -975,8 +1054,7 @@ def metagene_modification_distribution_plot(df, conditions, UTR5_dim = 50, UTR3_
     return fig
 
 
-def metagene_body_coverage(gtf_file, data_files, conditions, samplenames, normalization="max", coverage_filter=0, mod_type="", gene_id="", output_folder=""):
-    gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file)
+def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplenames, normalization="mean", coverage_filter=0, mod_type="", gene_id="", output_folder=""):
 
     # Keep only necessary columns to reduce memory
     gene_body_df = gene_body_df.select([
@@ -994,17 +1072,19 @@ def metagene_body_coverage(gtf_file, data_files, conditions, samplenames, normal
         gene_body_df.to_pandas()
 
     )
-    
+
+    #For forward strand genes, get min start and max end per gene
     full_gene_body_df = (
         gene_body_df.groupby(["Gene_id","Feature"])
         .agg(
             [
-                pl.col("Chromosome").first(),
+                pl.col("Chromosome").first().alias("Chromosome"),
                 pl.col("Start").min(),
                 pl.col("End").max()
             ]
         )
     )
+    
     
     full_gene_body_pr = pr.PyRanges(
         full_gene_body_df.to_pandas()
@@ -1084,14 +1164,39 @@ def metagene_body_coverage(gtf_file, data_files, conditions, samplenames, normal
     
     if not os.path.exists(os.path.join(output_folder,f"statistics")):
         os.makedirs(os.path.join(output_folder,f"statistics"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"statistics",f"{gene_id}_{mod_type}")
+    base_modification_type_dict={
+            "a":"m6A",
+            "69426": "Am",
+            "17596": "Ino",
+            "17802": "psU",
+            "19227": "Um",
+            "19229": "Gm",
+            "19228": "Cm",
+            "m": "m5C"
+        }
+    try:
+        mod_type_converted = str(base_modification_type_dict[mod_type])
+    except KeyError:
+        mod_type_converted = str(mod_type)
+    
+    if mod_type != "":
+        os.makedirs(os.path.join(output_folder,f"statistics",mod_type_converted), exist_ok=True)
+    
+    if gene_id != "" and mod_type != "":
+        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
+    elif gene_id != "":
+        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
+    elif mod_type != "":
+        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"all_genes_{mod_type_converted}")
+    else:
+        output_name = os.path.join(output_folder,f"statistics",f"all_genes_all_modtypes")
     fig.savefig(f"{output_name}_absolute_stacked_barplot_samples.svg", format="svg")
     fig.savefig(f"{output_name}_relative_stacked_barplot_samples.png", format="png")
     fig2.savefig(f"{output_name}_absolute_stacked_barplot_conditions.svg", format="svg")
     fig2.savefig(f"{output_name}_relative_stacked_barplot_conditions.png", format="png")
-    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions", format="svg")
-    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions", format="png")
-    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions", format="svg")
-    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions", format="png")
+    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.svg", format="svg")
+    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.png", format="png")
+    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.svg", format="svg")
+    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.png", format="png")
     return interpolated_transcripts_df, feature_distribution_df
 

@@ -834,8 +834,8 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
     - Creates a 4-column grid with as many rows as needed
     - Color coding:
         - Gray: not significant or effect size < 4%
-        - Blue: significant decrease (< -4% and padj < alpha)
-        - Red: significant increase (> +4% and padj < alpha)
+        - Blue: significant decrease
+        - Red: significant increase
     - Includes position annotations for significant points
     - Horizontal line at -log10(p) = 1.29 (p ≈ 0.05)
     - Vertical lines at ±4% modification difference
@@ -876,7 +876,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
         ax.scatter(
             final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
             final_analysis_df.loc[blue_mask, 'neg_log_p'],
-            color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
+            color='blue', alpha=0.8, label=f"Significant decrease (alpha={int(alpha*100)}%)"
         )
 
         # Annotate blue points
@@ -890,7 +890,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
         ax.scatter(
             final_analysis_df.loc[red_mask, 'mod_freq_diff'],
             final_analysis_df.loc[red_mask, 'neg_log_p'],
-            color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
+            color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
         )
 
         # Annotate red points          
@@ -951,8 +951,8 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     - Creates a single 8x10 inch figure
     - Color coding:
         - Gray: not significant or effect size < 4%
-        - Blue: significant decrease (< -4% and padj < alpha)
-        - Red: significant increase (> +4% and padj < alpha)
+        - Blue: significant decrease
+        - Red: significant increase
     - Includes position annotations for significant points (fontsize=6)
     - Reference lines:
         - Horizontal at -log10(p) = 1.29 (p ≈ 0.05)
@@ -986,7 +986,7 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     ax.scatter(
         final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
         final_analysis_df.loc[blue_mask, 'neg_log_p'],
-        color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
+        color='blue', alpha=0.8, label=f"Significant decrease (alpha={int(alpha*100)}%)"
     )
 
     # Annotate blue points
@@ -1000,7 +1000,7 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     ax.scatter(
         final_analysis_df.loc[red_mask, 'mod_freq_diff'],
         final_analysis_df.loc[red_mask, 'neg_log_p'],
-        color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
+        color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
     )
 
     # Annotate red points
@@ -1399,8 +1399,8 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     - Creates a single 8x10 inch figure
     - Color coding:
         - Gray: not significant or effect size < 4%
-        - Blue: significant decrease (< -4% and padj < alpha)
-        - Red: significant increase (> +4% and padj < alpha)
+        - Blue: significant decrease
+        - Red: significant increase
     - Includes position annotations for significant points (fontsize=6)
     - Reference lines:
         - Horizontal at -log10(p) = 1.29 (p ≈ 0.05)
@@ -1452,7 +1452,7 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     ax.scatter(
         final_analysis_df.loc[red_mask, 'mod_freq_diff'],
         final_analysis_df.loc[red_mask, 'neg_log_p'],
-        color='red', alpha=0.8, label=f"Significant increase (> {int(alpha*100)}%)"
+        color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
     )
 
     # Annotate red points

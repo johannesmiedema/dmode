@@ -48,6 +48,7 @@ from dmode import (
     barplot_intersections_database,
     gene_expression_vs_modification_differcence_scatterplot,
     expression_modification_correlation_scatterplot,
+    prepare_gene_body_coverage,
     metagene_body_coverage
 )
 import logging
@@ -552,7 +553,7 @@ def differential_transcript_modification_condition_comparison(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     print("### Collect significant differentially modified positions ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -752,7 +753,7 @@ def differential_gene_expression_analysis(args):
     diff_exp_sample_to_sample_plot : Visualizes sample correlations based on expression data.
     """
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
-    conditions = list([str(key) for key in condition_dict.keys()])
+    conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
@@ -1036,7 +1037,8 @@ def basic_statistics(args):
             print(rmbase_database)
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
     
-    for possible_mod_code in possible_modifications:
+    gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
+    for possible_mod_code in np.unique(possible_modifications):
         if args.metadata != "":
             data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
             conditions = list(
@@ -1047,10 +1049,10 @@ def basic_statistics(args):
                 pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
             )
             samplenames = [str(i) for i in samplenames]
-            metagene_body_coverage(gtf_file=args.gtf_file, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
             
         else:
-            metagene_body_coverage(gtf_file=args.gtf_file, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
         
         
 
@@ -1494,7 +1496,7 @@ def main():
     basic_statistics_parser.set_defaults(func=basic_statistics)
 
     #### Parser for differential genome based modification analysis between conditions ####
-    diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_gene_modification_analysis", 
+    diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_gene_modification", 
                                                                 help="Determines differential modification sites between conditions and generates volcano plots.",
                                                                 description="""
                                                                 Perform differential gene modification analysis across conditions.

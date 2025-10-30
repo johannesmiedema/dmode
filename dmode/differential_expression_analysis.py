@@ -41,6 +41,8 @@ def merge_single_sample_salmon_count_tables(input_files: list, conditions: list,
 
 def prepare_deseq_dataset(counts_df: pd.DataFrame, condition_dict: dict) -> DeseqDataSet | pd.DataFrame:
     counts_df_iteration = pd.DataFrame(counts_df.set_index("Name", inplace=False))
+    #Transform every number to integer
+    counts_df_iteration = counts_df_iteration.astype(int)
     metadata_df = pd.DataFrame.from_dict(condition_dict, orient="index", columns=["condition"])
     deseq_dataset = DeseqDataSet(
         counts=counts_df_iteration.T,
@@ -105,8 +107,8 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     ## Color code upregulated and downregulated genes
     upregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] > lfc_threshold)]
     downregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] < -lfc_threshold)]
-    ax.scatter(upregulated["log2FoldChange"], -np.log10(upregulated["padj"]), color="red", alpha=0.7, label=f"Significant increase (> -{int(pvalue_threshold*100)}%)")
-    ax.scatter(downregulated["log2FoldChange"], -np.log10(downregulated["padj"]), color="blue", alpha=0.7, label=f"Significant decrease (< -{int(pvalue_threshold*100)}%)")
+    ax.scatter(upregulated["log2FoldChange"], -np.log10(upregulated["padj"]), color="red", alpha=0.7, label=f"Significant increase (alpha={int(pvalue_threshold*100)}%)")
+    ax.scatter(downregulated["log2FoldChange"], -np.log10(downregulated["padj"]), color="blue", alpha=0.7, label=f"Significant decrease (alpha={int(pvalue_threshold*100)}%)")
     
     if operational_level == "genome":
         name = "gene_name"
@@ -176,14 +178,17 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
         counts_df_filtered.drop(columns="transcript_id", inplace=True)
     # Normalize counts for better visualization
     normalized_counts = np.log2(counts_df_filtered + 1)
+    top_ids = normalized_counts.var(axis=1).nlargest(50).index
+    normalized_counts = normalized_counts.loc[top_ids]
     normalized_counts.columns = counts_df_filtered.columns
+    
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
     condition_colors = {condition: idx for idx, condition in enumerate(set(condition_dict.values()))}
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
     #fig, ax = plt.subplots(figsize=(12, 10))
-    fig = sns.clustermap(normalized_counts, col_cluster=True,row_cluster=True, col_colors=col_colors, standard_scale=0)
+    fig = sns.clustermap(normalized_counts, xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
     if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
         os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
     output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
@@ -215,13 +220,15 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
         counts_df_filtered.drop(columns="transcript_id", inplace=True)
     # Normalize counts for better visualization
     normalized_counts = np.log2(counts_df_filtered + 1)
+    top_ids = normalized_counts.var(axis=1).nlargest(50).index
+    normalized_counts = normalized_counts.loc[top_ids]
     normalized_counts.columns = counts_df_filtered.columns
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
     condition_colors = {condition: idx for idx, condition in enumerate(set(condition_dict.values()))}
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
-    fig = sns.clustermap(normalized_counts,col_cluster=True,row_cluster=True, col_colors=col_colors, standard_scale=0)
+    fig = sns.clustermap(normalized_counts,xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
     if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
         os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
     output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")

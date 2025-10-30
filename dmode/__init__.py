@@ -42,6 +42,7 @@ from dmode.base_stats import (generate_PCA_Plot,
                               generate_modification_distribution_plot,
                               generate_modification_violin_plot,
                               barplot_intersections_database,
+                              prepare_gene_body_coverage,
                               metagene_body_coverage)
 
 from dmode.differential_expression_and_modification_analysis import (
