@@ -53,6 +53,99 @@ from dmode import (
 import logging
 logging.getLogger().setLevel(logging.WARNING)
 
+# Global dictionary mapping modification type names to their base codes
+BASE_MODIFICATION_TYPE_DICT = {
+    "m6A": "a",
+    "Am": "69426", 
+    "Ino": "17596",
+    "psU": "17802",
+    "Um": "19227",
+    "Gm": "19229",
+    "Cm": "19228",
+    "m5C": "m"
+}
+
+def get_modification_codes(modification_types, dmode_object):
+    """
+    Get modification codes based on user input or auto-detect from data.
+    
+    Parameters
+    ----------
+    modification_types : list or None
+        List of modification type names (keys from BASE_MODIFICATION_TYPE_DICT)
+        or None to auto-detect from data
+    dmode_object : DmodE
+        DmodE object containing preprocessed data
+        
+    Returns
+    -------
+    list
+        List of modification codes (base codes) to analyze
+    """
+    if modification_types:
+        # Convert modification type names to codes
+        modification_codes = []
+        for mod_type in modification_types:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        return modification_codes
+    else:
+        # Auto-detect modification types from data
+        present_modifications = []
+        
+        # Check gene-level data
+        if hasattr(dmode_object, 'diff_gene_mod_dataframe_condition_dict'):
+            for df_list in dmode_object.diff_gene_mod_dataframe_condition_dict.values():
+                for df in list(df_list.values()):
+                    present_modifications.append(list(set(df['modified base code'].to_list())))
+        
+        # Check transcript-level data
+        if hasattr(dmode_object, 'diff_transcript_mod_dataframe_condition_dict'):
+            for df_list in dmode_object.diff_transcript_mod_dataframe_condition_dict.values():
+                for df in list(df_list.values()):
+                    present_modifications.append(list(set(df['modified base code'].to_list())))
+        
+        present_modifications = [x for xs in present_modifications for x in xs]
+        return list(set(present_modifications))
+
+def filter_dmode_data_by_modification(dmode_object, modification_codes):
+    """
+    Filter DmodE object data to include only specified modification types.
+    
+    Parameters
+    ----------
+    dmode_object : DmodE
+        DmodE object containing preprocessed data
+    modification_codes : list
+        List of modification codes to keep
+        
+    Returns
+    -------
+    None
+        Modifies the dmode_object in place
+    """
+    if not modification_codes:
+        return  # No filtering needed
+        
+    # Filter gene-level modification data if it exists
+    if hasattr(dmode_object, 'diff_gene_mod_dataframe_condition_dict'):
+        for condition, df_dict in dmode_object.diff_gene_mod_dataframe_condition_dict.items():
+            for sample, df in df_dict.items():
+                # Filter dataframe to only include specified modification codes
+                filtered_df = df[df['modified base code'].isin(modification_codes)]
+                dmode_object.diff_gene_mod_dataframe_condition_dict[condition][sample] = filtered_df
+    
+    # Filter transcript-level modification data if it exists
+    if hasattr(dmode_object, 'diff_transcript_mod_dataframe_condition_dict'):
+        for condition, df_dict in dmode_object.diff_transcript_mod_dataframe_condition_dict.items():
+            for sample, df in df_dict.items():
+                # Filter dataframe to only include specified modification codes
+                filtered_df = df[df['modified base code'].isin(modification_codes)]
+                dmode_object.diff_transcript_mod_dataframe_condition_dict[condition][sample] = filtered_df
+    
+    print(f"Filtered data to include only modification types: {modification_codes}")
 
 ### Functions for gene based differential modification analysis between conditions ###
 
@@ -200,6 +293,18 @@ def differential_gene_modification_condition_comparison(args):
     diff_gene_mod_cond_extract_significant_genes : Gene annotation for significant sites.
     """
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    
+    # Filter data by specified modification types if provided
+    if hasattr(args, 'modification') and args.modification:
+        modification_codes = []
+        for mod_type in args.modification:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        if modification_codes:
+            filter_dmode_data_by_modification(DmodE_object, modification_codes)
+    
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
@@ -254,6 +359,8 @@ def differential_gene_modification_condition_comparison(args):
                 output_folder=args.output_folder,
             )
     print("### Associate gene ids to significant differentially modified positions ###")
+    print("DEBUG")
+    print(args.gtf_file)
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -423,6 +530,18 @@ def differential_transcript_modification_condition_comparison(args):
     diff_transcript_mod_cond_extract_significant_transcripts : Transcript annotation of significant sites.
     """
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+    
+    # Filter data by specified modification types if provided
+    if hasattr(args, 'modification') and args.modification:
+        modification_codes = []
+        for mod_type in args.modification:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        if modification_codes:
+            filter_dmode_data_by_modification(DmodE_object, modification_codes)
+    
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
         if args.chrom == "":
@@ -898,13 +1017,8 @@ def basic_statistics(args):
     metagene_body_coverage : Compute modification coverage profiles along annotated genes.
     """
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
-    ### determine possible modification types in all samples which have been preprocessed by condition
-    present_modifications = []
-    for df_list in DmodE_object.diff_gene_mod_dataframe_condition_dict.values():
-        for df in list(df_list.values()):
-            present_modifications.append(list(set(df['modified base code'].to_list())))
-    present_modifications = [x for xs in present_modifications for x in xs]
-    possible_modifications = list(set(present_modifications))
+    ### determine modification types to analyze based on user input or auto-detect
+    possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
         generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
         generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
@@ -913,20 +1027,10 @@ def basic_statistics(args):
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         
         if args.rmbase_database_file != "":
-            base_modification_type_dict={
-            "m6A": "a",
-            "Am": "69426",
-            "Ino": "17596",
-            "psU": "17802",
-            "Um": "19227",
-            "Gm": "19229",
-            "Cm": "19228",
-            "m5C": "m"
-        }
             rmbase_database = {}
             for database_file in args.rmbase_database_file:
                 database_split = database_file.split(":")
-                modification_of_split = base_modification_type_dict[database_split[0]]
+                modification_of_split = BASE_MODIFICATION_TYPE_DICT[database_split[0]]
                 database_path_split = database_split[1]
                 rmbase_database[modification_of_split] = database_path_split
             print(rmbase_database)
@@ -1163,6 +1267,18 @@ def expression_and_modification_analysis(args):
     """
     print("### Combined differential expression and modification analysis between conditions ###")
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
+    
+    # Filter data by specified modification types if provided
+    if hasattr(args, 'modification') and args.modification:
+        modification_codes = []
+        for mod_type in args.modification:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        if modification_codes:
+            filter_dmode_data_by_modification(DmodE_object, modification_codes)
+    
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
@@ -1370,6 +1486,11 @@ def main():
         help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
         default=""
     )
+    basic_statistics_parser.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
+    )
     basic_statistics_parser.set_defaults(func=basic_statistics)
 
     #### Parser for differential genome based modification analysis between conditions ####
@@ -1413,7 +1534,7 @@ def main():
         default=[]
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
+        "--alpha", "-a", dest="alpha",type=float, help="OPTIONAL Provide a threshold for statistical tests",
         default=0.01
     )
     diff_gene_mod_cond_comparison_parser.add_argument(
@@ -1443,6 +1564,11 @@ def main():
     diff_gene_mod_cond_comparison_parser.add_argument(
         "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
         default=""
+    )
+    diff_gene_mod_cond_comparison_parser.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
     )
     diff_gene_mod_cond_comparison_parser.set_defaults(func=differential_gene_modification_condition_comparison)
 
@@ -1521,6 +1647,11 @@ def main():
         "--output_folder", "-o", dest="output_folder", type=str, 
         help="Path to output folder",
         default=""
+    )
+    diff_transcript_mod_cond_comparison_parser.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
     )
     diff_transcript_mod_cond_comparison_parser.set_defaults(func=differential_transcript_modification_condition_comparison)
 
@@ -1731,6 +1862,11 @@ def main():
     expression_and_modification_analysis_parser.add_argument(
         "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
         default=""
+    )
+    expression_and_modification_analysis_parser.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
     )
     expression_and_modification_analysis_parser.set_defaults(func=expression_and_modification_analysis)
     
