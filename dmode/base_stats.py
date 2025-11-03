@@ -479,6 +479,108 @@ def generate_modification_violin_plot(
         bbox_inches="tight"
     )
 
+def generate_sample_to_sample_correlation_plot(
+    processed_dataframes: dict,
+    modification_code: str,
+    output_folder: str
+):
+    """
+    Generate a sample-to-sample correlation heatmap for modification ratios.
+    
+    Creates a correlation heatmap showing Pearson correlation coefficients
+    between all samples based on their modification frequencies at shared positions.
+    
+    Parameters
+    ----------
+    processed_dataframes : dict
+        Nested dict of condition -> sample -> DataFrame.
+    modification_code : str
+        The modification code to filter for.
+    output_folder : str
+        Directory to save the resulting correlation heatmap.
+    
+    Returns
+    -------
+    matplotlib.figure.Figure
+        Sample correlation heatmap figure object.
+    
+    Notes
+    -----
+    Useful for quality control and identifying sample outliers or batch effects.
+    Only shared modification positions across all samples are used for correlation.
+    The plot is saved as both SVG and PNG formats.
+    """
+    base_modification_type_dict={
+            "a":"m6A",
+            "69426": "Am",
+            "17596": "Ino",
+            "17802": "psU",
+            "19227": "Um",
+            "19229": "Gm",
+            "19228": "Cm",
+            "m": "m5C"
+        }
+    
+    # Prepare metadata and sample data
+    meta_dict = {}  # Maps sample name to condition
+    sample_dict = {}  # Maps sample name to formatted DataFrame
+    for condition in processed_dataframes:
+        for sample in processed_dataframes[condition]:
+            # Map each sample to its condition
+            meta_dict[sample] = condition
+            # Filter for the specified modification code
+            sample_df = processed_dataframes[condition][sample]
+            sample_df_mod = sample_df[sample_df["modified base code"] == modification_code]
+            # Keep only position and fraction modified, rename for merging
+            sample_df_formatted = sample_df_mod[["position_token", "fraction modified"]].copy()
+            sample_df_formatted.columns = ["position_token", sample]
+            sample_dict[sample] = sample_df_formatted
+
+    # Merge all samples on shared position tokens
+    merged_df = reduce(lambda left, right: pd.merge(left, right, on="position_token"), sample_dict.values())
+    merged_df.set_index("position_token", inplace=True)
+    
+    # Calculate correlation matrix
+    correlation_matrix = merged_df.corr()
+    
+    # Ensure subfolder for this modification exists in 'statistics'
+    stats_folder = os.path.join(output_folder, "statistics")
+    modification_name = base_modification_type_dict[modification_code]
+    mod_folder = os.path.join(stats_folder, modification_name)
+    os.makedirs(mod_folder, exist_ok=True)
+    
+    # Scientific plotting style
+    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 12, "ytick.labelsize": 12})
+    
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fig = sns.clustermap(correlation_matrix, annot=True, fmt=".2f", cmap='coolwarm',
+                            figsize=(10, 8), linewidths=0.5, cbar_kws={"shrink": 0.8},
+                            dendrogram_ratio=0.15, cbar_pos=(0.02, 0.83, 0.03, 0.15))
+    
+    fig.fig.suptitle(f'Sample-to-Sample Correlation ({modification_name})', fontsize=18, y=1.02)
+    
+    # Add text showing number of shared positions
+    n_positions = merged_df.shape[0]
+    fig.ax_heatmap.text(0.02, 0.98, f'n = {n_positions}', transform=fig.ax_heatmap.transAxes,
+                        fontsize=12, verticalalignment='top',
+                        bbox=dict(boxstyle='round', facecolor='white', edgecolor='black', linewidth=1.0))
+    
+    # Save the plot
+    fig.savefig(
+        os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.svg"),
+        format="svg",
+        bbox_inches="tight"
+    )
+    fig.savefig(
+        os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.png"),
+        format="png",
+        bbox_inches="tight"
+    )
+    
+    return fig
+
 def barplot_intersections_database(
     processed_dataframes: dict,
     rmbase_database: dict,

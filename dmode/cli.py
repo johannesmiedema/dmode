@@ -45,6 +45,7 @@ from dmode import (
     generate_modsite_barplot,
     generate_modification_distribution_plot,
     generate_modification_violin_plot,
+    generate_sample_to_sample_correlation_plot,
     barplot_intersections_database,
     gene_expression_vs_modification_differcence_scatterplot,
     expression_modification_correlation_scatterplot,
@@ -1057,6 +1058,7 @@ def basic_statistics(args):
         generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
         
         if args.rmbase_database_file != "":
             rmbase_database = {}
