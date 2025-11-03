@@ -52,14 +52,14 @@ from dmode import (
     metagene_body_coverage
 )
 import logging
-logging.getLogger().setLevel(logging.WARNING)
+logging.getLogger().setLevel(logging.ERROR)
 
 # Global dictionary mapping modification type names to their base codes
 BASE_MODIFICATION_TYPE_DICT = {
     "m6A": "a",
     "Am": "69426", 
     "Ino": "17596",
-    "psU": "17802",
+    "pseU": "17802",
     "Um": "19227",
     "Gm": "19229",
     "Cm": "19228",
@@ -203,11 +203,37 @@ def diff_gene_mod_fundamental_analysis(args):
     if args.metadata != "":
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+        
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
     elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
@@ -295,16 +321,6 @@ def differential_gene_modification_condition_comparison(args):
     """
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     
-    # Filter data by specified modification types if provided
-    if hasattr(args, 'modification') and args.modification:
-        modification_codes = []
-        for mod_type in args.modification:
-            if mod_type in BASE_MODIFICATION_TYPE_DICT:
-                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
-            else:
-                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
-        if modification_codes:
-            filter_dmode_data_by_modification(DmodE_object, modification_codes)
     
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -439,11 +455,37 @@ def diff_transcript_mod_fundamental_analysis(args):
     if args.metadata != "":
         DmodE_object = DmodE()
         DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
     elif args.data_files != [] and args.conditions != []:
         DmodE_object = DmodE()
         DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
@@ -531,17 +573,6 @@ def differential_transcript_modification_condition_comparison(args):
     diff_transcript_mod_cond_extract_significant_transcripts : Transcript annotation of significant sites.
     """
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
-    
-    # Filter data by specified modification types if provided
-    if hasattr(args, 'modification') and args.modification:
-        modification_codes = []
-        for mod_type in args.modification:
-            if mod_type in BASE_MODIFICATION_TYPE_DICT:
-                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
-            else:
-                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
-        if modification_codes:
-            filter_dmode_data_by_modification(DmodE_object, modification_codes)
     
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -1151,11 +1182,39 @@ def initialize_gene_expression_and_modification_analysis(args):
     if args.metadata_modkit_file != "" and args.metadata_count_file:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+        #Continue with differential modification analysis and extraction
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
     elif args.data_count_files != [] and args.data_mod_bed_files != [] and args.conditions != []:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+    if hasattr(args, 'modification') and args.modification:
+        modification_codes = []
+        for mod_type in args.modification:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        if modification_codes:
+            filter_dmode_data_by_modification(DmodE_object, modification_codes)     
+
+        #Continue with differential modification analysis and extraction
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object, counts_df, condition_dict
@@ -1269,17 +1328,6 @@ def expression_and_modification_analysis(args):
     """
     print("### Combined differential expression and modification analysis between conditions ###")
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
-    
-    # Filter data by specified modification types if provided
-    if hasattr(args, 'modification') and args.modification:
-        modification_codes = []
-        for mod_type in args.modification:
-            if mod_type in BASE_MODIFICATION_TYPE_DICT:
-                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
-            else:
-                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
-        if modification_codes:
-            filter_dmode_data_by_modification(DmodE_object, modification_codes)
     
     print("### Generate volcano plots ###")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -1889,3 +1937,19 @@ def main():
 # optional_group.add_argument("--alpha_expression", type=float, default=0.05, help="Significance threshold for expression")
 # optional_group.add_argument("--alpha_modification", type=float, default=0.05, help="Significance threshold for modification")
 # optional_group.add_argument("--chrom", type=str, default="", help="Chromosome to restrict analysis (default: all)")
+
+
+
+
+
+#   # Filter data by specified modification types if provided
+#     if hasattr(args, 'modification') and args.modification:
+#         modification_codes = []
+#         for mod_type in args.modification:
+#             if mod_type in BASE_MODIFICATION_TYPE_DICT:
+#                 modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+#             else:
+#                 print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+#         if modification_codes:
+#             filter_dmode_data_by_modification(DmodE_object, modification_codes)
+    
