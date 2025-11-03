@@ -11,6 +11,34 @@ from dmode.utility import parse_gtf, gtf_to_df
 
 
 def merge_single_sample_feature_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str)->pd.DataFrame | dict:
+    """
+    Merge multiple featureCounts output files into a single count matrix.
+    
+    This function combines individual featureCounts output files from multiple samples
+    into a unified count matrix suitable for differential expression analysis.
+    
+    Parameters
+    ----------
+    input_files : list
+        List of file paths to featureCounts output files (one per sample).
+    conditions : list
+        List of condition labels corresponding to each sample (e.g., ['control', 'treatment']).
+    samplenames : list
+        List of sample names corresponding to each input file.
+    output_folder : str
+        Directory path where the merged count table will be saved.
+    
+    Returns
+    -------
+    pd.DataFrame
+        Merged count matrix with genes as rows and samples as columns.
+    dict
+        Dictionary mapping sample names to their corresponding conditions.
+    
+    Notes
+    -----
+    The output file 'merged_feature_counts.tsv' is saved to the specified output folder.
+    """
     df_temp = pd.read_csv(input_files[0], sep="\t", header=1)
     df_construct = pd.DataFrame([[0 for i in range(len(samplenames))] for k in range(df_temp.shape[0])],columns=samplenames)
     df = pd.concat([df_temp.iloc[:,0],df_construct], axis = 1)
@@ -25,6 +53,35 @@ def merge_single_sample_feature_count_tables(input_files: list, conditions: list
     return df,condition_dict
 
 def merge_single_sample_salmon_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str)->pd.DataFrame | dict:
+    """
+    Merge multiple Salmon quantification files into a single count matrix.
+    
+    This function combines individual Salmon output files from multiple samples
+    into a unified count matrix for differential expression analysis.
+    
+    Parameters
+    ----------
+    input_files : list
+        List of file paths to Salmon quant.sf files (one per sample).
+    conditions : list
+        List of condition labels corresponding to each sample (e.g., ['control', 'treatment']).
+    samplenames : list
+        List of sample names corresponding to each input file.
+    output_folder : str
+        Directory path where the merged count table will be saved.
+    
+    Returns
+    -------
+    pd.DataFrame
+        Merged count matrix with transcripts/genes as rows and samples as columns.
+    dict
+        Dictionary mapping sample names to their corresponding conditions.
+    
+    Notes
+    -----
+    The function extracts gene/transcript IDs before the '|' separator.
+    The output file 'merged_salmon_counts.tsv' is saved to the specified output folder.
+    """
     df_temp = pd.read_csv(input_files[0], sep = "\t", header = 0)
     df_temp["Name"] = [i.split(sep = "|")[0] for i in df_temp["Name"]]
     df_construct = pd.DataFrame([[0 for i in range(len(samplenames))] for k in range(df_temp.shape[0])],columns=samplenames)
@@ -40,6 +97,38 @@ def merge_single_sample_salmon_count_tables(input_files: list, conditions: list,
 
 
 def prepare_deseq_dataset(counts_df: pd.DataFrame, condition_dict: dict) -> DeseqDataSet | pd.DataFrame:
+    """
+    Prepare and fit a DESeq2 dataset for differential expression analysis.
+    
+    This function initializes a DESeq2 dataset, estimates size factors, dispersions,
+    and fits the model to the count data.
+    
+    Parameters
+    ----------
+    counts_df : pd.DataFrame
+        Count matrix with genes/transcripts as rows and samples as columns.
+        Must include a 'Name' column with feature identifiers.
+    condition_dict : dict
+        Dictionary mapping sample names to their experimental conditions.
+    
+    Returns
+    -------
+    DeseqDataSet
+        Fitted DESeq2 dataset object ready for differential expression testing.
+    pd.DataFrame
+        Normalized count matrix with size-factor normalization applied.
+    
+    Notes
+    -----
+    The function performs the following DESeq2 steps:
+    - Size factor estimation
+    - Genewise dispersion estimation
+    - Dispersion trend fitting
+    - Dispersion prior fitting
+    - MAP dispersion estimation
+    - Log fold change estimation
+    - Model refitting
+    """
     counts_df_iteration = pd.DataFrame(counts_df.set_index("Name", inplace=False))
     #Transform every number to integer
     counts_df_iteration = counts_df_iteration.astype(int)
@@ -63,6 +152,48 @@ def prepare_deseq_dataset(counts_df: pd.DataFrame, condition_dict: dict) -> Dese
     return deseq_dataset, norm_counts
     
 def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, ref_level: str, first_level: str, alpha: str=0.05, operational_level:str = "genome", gtf_file:str = "") -> pd.DataFrame:
+    """
+    Perform differential expression analysis using DESeq2.
+    
+    This function runs a complete DESeq2 differential expression analysis
+    between two conditions, including statistical testing and result annotation.
+    
+    Parameters
+    ----------
+    counts_df : pd.DataFrame
+        Count matrix with genes/transcripts as rows and samples as columns.
+    condition_dict : dict
+        Dictionary mapping sample names to their experimental conditions.
+    output_folder : str
+        Directory path where results will be saved.
+    ref_level : str
+        Reference condition level (baseline for comparison).
+    first_level : str
+        Test condition level (compared against reference).
+    alpha : float, optional
+        Significance level for adjusted p-value cutoff (default: 0.05).
+    operational_level : str, optional
+        Analysis level: 'genome' for genes or 'transcriptome' for transcripts (default: 'genome').
+    gtf_file : str, optional
+        Path to GTF annotation file for adding gene/transcript metadata (default: '').
+    
+    Returns
+    -------
+    pd.DataFrame
+        Results dataframe containing:
+        - log2FoldChange: Log2 fold change between conditions
+        - pvalue: Raw p-values from Wald test
+        - padj: Adjusted p-values (Benjamini-Hochberg)
+        - baseMean: Mean normalized counts across samples
+        - Additional gene/transcript annotation from GTF
+    
+    Notes
+    -----
+    Results are saved to '{output_folder}/{ref_level}_VS_{first_level}/' directory.
+    Two output files are generated:
+    - Differential expression results table
+    - Normalized count matrix
+    """
     deseq_dataset, norm_counts = prepare_deseq_dataset(counts_df, condition_dict)
     deseq_stats = DeseqStats(
     deseq_dataset,
@@ -96,6 +227,40 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     return result_df
 
 def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
+    """
+    Generate a volcano plot for differential expression results.
+    
+    Creates a volcano plot visualizing log2 fold changes versus adjusted p-values,
+    with color-coded significant genes and text annotations.
+    
+    Parameters
+    ----------
+    result_df : pd.DataFrame
+        Differential expression results from diff_exp_analysis().
+    output_folder : str
+        Directory path where the plot will be saved.
+    pvalue_threshold : float, optional
+        Adjusted p-value threshold for significance (default: 0.05).
+    lfc_threshold : float, optional
+        Absolute log2 fold change threshold for significance (default: 1).
+    ref_level : str, optional
+        Reference condition label (default: 'control').
+    first_level : str, optional
+        Test condition label (default: 'treatment').
+    operational_level : str, optional
+        Analysis level: 'genome' or 'transcriptome' (default: 'genome').
+    
+    Returns
+    -------
+    matplotlib.figure.Figure
+        Volcano plot figure object.
+    
+    Notes
+    -----
+    Significant genes are colored red (upregulated) or blue (downregulated).
+    Gene/transcript names are annotated on significant points.
+    Plots are saved as both SVG and PNG formats.
+    """
     fig, ax = plt.subplots(figsize=(10, 8))
     ax.scatter(result_df['log2FoldChange'], -np.log10(result_df['padj']), color="gray", alpha=pvalue_threshold)
     ax.axhline(-np.log10(pvalue_threshold), color='black', linestyle='--')
@@ -135,6 +300,39 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     return fig
 
 def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
+    """
+    Generate an MA plot for differential expression results.
+    
+    Creates an MA plot showing the relationship between mean expression level
+    and log2 fold change, with significant genes highlighted.
+    
+    Parameters
+    ----------
+    result_df : pd.DataFrame
+        Differential expression results from diff_exp_analysis().
+    output_folder : str
+        Directory path where the plot will be saved.
+    pvalue_threshold : float, optional
+        Adjusted p-value threshold for significance (default: 0.05).
+    lfc_threshold : float, optional
+        Absolute log2 fold change threshold (shown as horizontal lines) (default: 1).
+    ref_level : str, optional
+        Reference condition label (default: 'control').
+    first_level : str, optional
+        Test condition label (default: 'treatment').
+    operational_level : str, optional
+        Analysis level: 'genome' or 'transcriptome' (default: 'genome').
+    
+    Returns
+    -------
+    matplotlib.figure.Figure
+        MA plot figure object.
+    
+    Notes
+    -----
+    Significant genes (padj < threshold) are colored red, others are black.
+    Plots are saved as both SVG and PNG formats.
+    """
     mean_expression = (result_df['baseMean'])
     log2_fold_change = result_df['log2FoldChange']
     fig, ax = plt.subplots(figsize=(10, 8))
@@ -152,6 +350,46 @@ def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_thresho
     return fig
 
 def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, first_level: str = "treatment", ref_level: str = "control", operational_level: str = "genome"):
+    """
+    Generate a clustered heatmap for significant genes between two conditions.
+    
+    Creates a hierarchical clustering heatmap showing expression patterns of
+    significant genes across samples from two conditions.
+    
+    Parameters
+    ----------
+    result_df : pd.DataFrame
+        Differential expression results from diff_exp_analysis().
+    counts_df : pd.DataFrame
+        Original count matrix with all samples.
+    condition_dict : dict
+        Dictionary mapping sample names to their experimental conditions.
+    output_folder : str
+        Directory path where the heatmap will be saved.
+    pvalue_threshold : float, optional
+        Adjusted p-value threshold for selecting significant genes (default: 0.05).
+    lfc_threshold : float, optional
+        Log2 fold change threshold (not currently used in filtering) (default: 1).
+    first_level : str, optional
+        Test condition label (default: 'treatment').
+    ref_level : str, optional
+        Reference condition label (default: 'control').
+    operational_level : str, optional
+        Analysis level: 'genome' or 'transcriptome' (default: 'genome').
+    
+    Returns
+    -------
+    seaborn.ClusterGrid
+        Clustered heatmap object.
+    
+    Notes
+    -----
+    If no significant genes are found, the top 30 genes by p-value are used.
+    Displays the top 50 genes with highest variance across samples.
+    Expression values are log2-transformed and standardized.
+    Samples are color-coded by condition.
+    Plots are saved as both SVG and PNG formats.
+    """
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
@@ -197,6 +435,42 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     return fig
 
 def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1,operational_level: str = "genome"):
+    """
+    Generate a clustered heatmap showing significant genes across all conditions.
+    
+    Creates a hierarchical clustering heatmap displaying expression patterns of
+    significant genes across all samples from all experimental conditions.
+    
+    Parameters
+    ----------
+    result_df : pd.DataFrame
+        Differential expression results from diff_exp_analysis().
+    counts_df : pd.DataFrame
+        Original count matrix with all samples.
+    condition_dict : dict
+        Dictionary mapping sample names to their experimental conditions.
+    output_folder : str
+        Directory path where the heatmap will be saved.
+    pvalue_threshold : float, optional
+        Adjusted p-value threshold for selecting significant genes (default: 0.05).
+    lfc_threshold : float, optional
+        Log2 fold change threshold (not currently used in filtering) (default: 1).
+    operational_level : str, optional
+        Analysis level: 'genome' or 'transcriptome' (default: 'genome').
+    
+    Returns
+    -------
+    seaborn.ClusterGrid
+        Clustered heatmap object.
+    
+    Notes
+    -----
+    If no significant genes are found, the top 30 genes by p-value are used.
+    Displays the top 50 genes with highest variance across all samples.
+    Expression values are log2-transformed and standardized.
+    All samples from all conditions are included and color-coded.
+    Plots are saved to 'all_conditions' subfolder as both SVG and PNG formats.
+    """
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
@@ -238,6 +512,33 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
 
 # Sample to sample plot funtion
 def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str, operational_level: str = "genome"):
+    """
+    Generate a sample-to-sample correlation heatmap.
+    
+    Creates a correlation heatmap showing Pearson correlation coefficients
+    between all samples based on log2-transformed expression values.
+    
+    Parameters
+    ----------
+    counts_df : pd.DataFrame
+        Count matrix with genes/transcripts as rows and samples as columns.
+    output_folder : str
+        Directory path where the plot will be saved.
+    operational_level : str, optional
+        Analysis level: 'genome' or 'transcriptome' (default: 'genome').
+    
+    Returns
+    -------
+    matplotlib.figure.Figure
+        Sample correlation heatmap figure object.
+    
+    Notes
+    -----
+    Expression values are log2-transformed: log2(counts + 1).
+    Correlation is calculated using Pearson method.
+    Useful for quality control and identifying sample outliers or batch effects.
+    Plots are saved to 'all_conditions' subfolder as both SVG and PNG formats.
+    """
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True).dropna()
     log_counts = np.log2(counts_df_temp + 1)
     correlation_matrix = log_counts.corr()
