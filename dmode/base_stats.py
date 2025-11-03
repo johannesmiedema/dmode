@@ -114,6 +114,11 @@ def generate_UMAP_plot(
     ax.spines['bottom'].set_linewidth(1.0)
     ax.set_facecolor('white')
 
+    # Add text showing number of shared positions
+    n_features = X.shape[1]
+    text_box = AnchoredText(f'n = {n_features}', frameon=False, loc='upper left', pad=0.5)
+    ax.add_artist(text_box)
+
     # Optionally annotate each sample point
     if annotate_samples:
         for i, sample in enumerate(sample_names):
@@ -220,6 +225,11 @@ def generate_PCA_Plot(
     ax.spines['left'].set_linewidth(1.0)
     ax.spines['bottom'].set_linewidth(1.0)
     ax.set_facecolor('white')
+
+    # Add text showing number of shared positions
+    n_features = X.shape[1]
+    text_box = AnchoredText(f'n = {n_features}', frameon=False, loc='upper left', pad=0.5)
+    ax.add_artist(text_box)
 
     # Optionally annotate each sample point
     if annotate_samples:
