@@ -14,6 +14,7 @@ import polars as pl
 import pyranges as pr
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
+import warnings
 
 # Use a more scientific color palette (e.g., seaborn's Set2)
 def get_condition_palette(conditions):
@@ -79,8 +80,11 @@ def generate_UMAP_plot(
     Y = pd.DataFrame(sample_names, columns=["Samples"])
 
     # Perform UMAP
-    reducer = umap.UMAP(n_components=2, random_state=42)
-    embedding = reducer.fit_transform(X)
+    # Catch warnings when fitting UMAP
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        reducer = umap.UMAP(n_components=2, random_state=42)
+        embedding = reducer.fit_transform(X)
     embedding_df = pd.DataFrame(embedding, columns=["UMAP1", "UMAP2"])
     umap_df = pd.concat([embedding_df, Y], axis=1)
 
@@ -182,9 +186,12 @@ def generate_PCA_Plot(
     Y = pd.DataFrame(sample_names, columns=["Samples"])
 
     # Perform PCA
-    pca = PCA(n_components=2)
-    components = pca.fit_transform(X)
-    explained_var = pca.explained_variance_ratio_ * 100  # as percentage
+    # Catch warnings when fitting PCA
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        pca = PCA(n_components=2)
+        components = pca.fit_transform(X)
+        explained_var = pca.explained_variance_ratio_ * 100  # as percentage
     components_df = pd.DataFrame(components, columns=["PC1", "PC2"])
     pca_df = pd.concat([components_df, Y], axis=1)
 
@@ -277,10 +284,13 @@ def generate_modsite_barplot(
     plt.figure(figsize=(8, 6), facecolor="white")
     # Use consistent palette for barplot
     palette = get_condition_palette(modsite_df["Condition"].tolist())
-    ax = sns.barplot(
-        data=modsite_df, x="Sample", y="Num_Modification_Sites", hue="Condition",
-        palette=palette, edgecolor="black", linewidth=0.7
-    )
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax = sns.barplot(
+            data=modsite_df, x="Sample", y="Num_Modification_Sites", hue="Condition",
+            palette=palette, edgecolor="black", linewidth=0.7
+        )
     sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel("Number of Modification Sites", fontsize=16)
@@ -343,14 +353,18 @@ def generate_modification_distribution_plot(
     ax = plt.gca()
     # Color code by condition, not sample
     condition_palette = get_condition_palette(list(set(meta_dict.values())))
-    for sample, df in sample_dict.items():
-        mod_values = df[sample]
-        mod_values = mod_values[mod_values > 0]
-        condition = meta_dict[sample]
-        if len(mod_values) > 1:
-            sns.kdeplot(mod_values, ax=ax, label=condition, color=condition_palette.get(condition, None), linewidth=2, alpha=0.7)
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for sample, df in sample_dict.items():
+            mod_values = df[sample]
+            mod_values = mod_values[mod_values > 0]
+            condition = meta_dict[sample]
+            if len(mod_values) > 1:
+                sns.kdeplot(mod_values, ax=ax, label=condition, color=condition_palette.get(condition, None), linewidth=2, alpha=0.7, clip=(0, 100))
     ax.set_xlabel(f"{modification_name} frequency", fontsize=16)
     ax.set_ylabel("Density", fontsize=16)
+    ax.set_xlim(0, 100)
     # Only show unique conditions in legend
     handles, labels = ax.get_legend_handles_labels()
     unique = dict(zip(labels, handles))
@@ -422,16 +436,19 @@ def generate_modification_violin_plot(
     condition_palette = get_condition_palette(violin_df["Condition"].unique())
     # Map sample to color by its condition
     sample_colors = [condition_palette[meta_dict[sample]] for sample in violin_df["Sample"].unique()]
-    sns.violinplot(
-        data=violin_df,
-        x="Sample",
-        y="Modification Level",
-        palette=sample_colors,
-        ax=ax,
-        cut=0,
-        inner="box",
-        linewidth=1.2
-    )
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        sns.violinplot(
+            data=violin_df,
+            x="Sample",
+            y="Modification Level",
+            palette=sample_colors,
+            ax=ax,
+            cut=0,
+            inner="box",
+            linewidth=1.2
+        )
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel(f"{modification_name} frequency", fontsize=16)
     # Add a legend for conditions
@@ -542,10 +559,13 @@ def barplot_intersections_database(
     # Barplot: Number of intersecting sites
     plt.figure(figsize=(8, 6), facecolor="white")
     palette = get_condition_palette(intersection_df["Condition"].tolist())
-    ax = sns.barplot(
-        data=intersection_df, x="Sample", y="Num_Intersecting_Sites", hue="Condition",
-        palette=palette, edgecolor="black", linewidth=0.7
-    )
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax = sns.barplot(
+            data=intersection_df, x="Sample", y="Num_Intersecting_Sites", hue="Condition",
+            palette=palette, edgecolor="black", linewidth=0.7
+        )
     sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel("Number of Intersecting Sites with RMBase", fontsize=16)
@@ -566,10 +586,13 @@ def barplot_intersections_database(
 
     # Barplot: Proportion of intersecting sites
     plt.figure(figsize=(8, 6), facecolor="white")
-    ax2 = sns.barplot(
-        data=intersection_df, x="Sample", y="Proportion_Intersecting", hue="Condition",
-        palette=palette, edgecolor="black", linewidth=0.7
-    )
+    # Catch warnings during plotting
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax2 = sns.barplot(
+            data=intersection_df, x="Sample", y="Proportion_Intersecting", hue="Condition",
+            palette=palette, edgecolor="black", linewidth=0.7
+        )
     sns.move_legend(ax2, "upper left", bbox_to_anchor=(1, 1))
     ax2.set_xlabel("Sample", fontsize=16)
     ax2.set_ylabel("Proportion of Intersecting Sites with RMBase", fontsize=16)
@@ -722,84 +745,87 @@ def prepare_gene_body_coverage(gtf_file):
 def metagene_stacked_barplot(df):
     #Set ticklabel format to prevent scietific numbering on y axis
     #plt.ticklabel_format(style='plain', axis='both')
-    # --- Create consistent color mapping for features ---
-    features = np.unique(df["Feature"])
-    cmap = cm.get_cmap("tab20", len(features))  # categorical colormap
-    color_map = {feature: cmap(i) for i, feature in enumerate(features)}
+    # Catch warnings during plotting and calculations
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        # --- Create consistent color mapping for features ---
+        features = np.unique(df["Feature"])
+        cmap = cm.get_cmap("tab20", len(features))  # categorical colormap
+        color_map = {feature: cmap(i) for i, feature in enumerate(features)}
 
-    # --------------------------
-    # 1. Per-sample barplots
-    # --------------------------
-    sample_df = df.with_columns((pl.col("count") / pl.sum("count").over("Sample")).alias("Relative_count"))
-    bottom = {sample: 0 for sample in np.unique(sample_df["Sample"])}
-    relative_bottom = {sample: 0 for sample in np.unique(sample_df["Sample"])}
-    
-    sample_df = sample_df.sort("Feature")
+        # --------------------------
+        # 1. Per-sample barplots
+        # --------------------------
+        sample_df = df.with_columns((pl.col("count") / pl.sum("count").over("Sample")).alias("Relative_count"))
+        bottom = {sample: 0 for sample in np.unique(sample_df["Sample"])}
+        relative_bottom = {sample: 0 for sample in np.unique(sample_df["Sample"])}
+        
+        sample_df = sample_df.sort("Feature")
 
-    fig, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(10, 10))
+        fig, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(10, 10))
 
-    seen_features = set()
+        seen_features = set()
 
-    for sample, feature, count, relative_count in zip(sample_df["Sample"], sample_df["Feature"], sample_df["count"], sample_df["Relative_count"]):
-        color = color_map[feature]
-        label = feature if feature not in seen_features else None  # only label once
-        ax.bar(sample, count, label=label, bottom=bottom[sample], color=color)
-        ax2.bar(sample, relative_count, label=label, bottom=relative_bottom[sample], color=color)
-        bottom[sample] += count
-        relative_bottom[sample] += relative_count
-        seen_features.add(feature)
+        for sample, feature, count, relative_count in zip(sample_df["Sample"], sample_df["Feature"], sample_df["count"], sample_df["Relative_count"]):
+            color = color_map[feature]
+            label = feature if feature not in seen_features else None  # only label once
+            ax.bar(sample, count, label=label, bottom=bottom[sample], color=color)
+            ax2.bar(sample, relative_count, label=label, bottom=relative_bottom[sample], color=color)
+            bottom[sample] += count
+            relative_bottom[sample] += relative_count
+            seen_features.add(feature)
 
-    ax2.legend(bbox_to_anchor=(1.01, 1))
-    ax.set_ylabel("Absolute modification site abundance")
-    ax2.set_ylabel("Relative modification site abundance")
-    ax.set_xlabel("Sample")
-    ax2.set_xlabel("Sample")
-    ax.tick_params(axis='both', which='major', labelsize=10)
-    ax.tick_params(axis='both', which='minor', labelsize=10)
-    ax2.tick_params(axis='both', which='major', labelsize=10)
-    ax2.tick_params(axis='both', which='minor', labelsize=10)
-    # --------------------------
-    # 2. Per-condition barplots
-    # --------------------------
-    # First aggregate per group
-    condition_df = (
-        df.groupby(["Condition", "Feature"])
-        .agg(pl.col("count").sum().alias("count"))
-    )
+        ax2.legend(bbox_to_anchor=(1.01, 1))
+        ax.set_ylabel("Absolute modification site abundance")
+        ax2.set_ylabel("Relative modification site abundance")
+        ax.set_xlabel("Sample")
+        ax2.set_xlabel("Sample")
+        ax.tick_params(axis='both', which='major', labelsize=10)
+        ax.tick_params(axis='both', which='minor', labelsize=10)
+        ax2.tick_params(axis='both', which='major', labelsize=10)
+        ax2.tick_params(axis='both', which='minor', labelsize=10)
+        # --------------------------
+        # 2. Per-condition barplots
+        # --------------------------
+        # First aggregate per group
+        condition_df = (
+            df.groupby(["Condition", "Feature"])
+            .agg(pl.col("count").sum().alias("count"))
+        )
 
-    # Then compute relative counts by Condition
-    condition_df = condition_df.with_columns(
-        (pl.col("count") / pl.sum("count").over("Condition")).alias("Relative_count")
-    )
+        # Then compute relative counts by Condition
+        condition_df = condition_df.with_columns(
+            (pl.col("count") / pl.sum("count").over("Condition")).alias("Relative_count")
+        )
 
-    condition_df = condition_df.sort("Feature")
-    bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
-    relative_bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
+        condition_df = condition_df.sort("Feature")
+        bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
+        relative_bottom = {cond: 0 for cond in np.unique(condition_df["Condition"])}
 
-    fig2, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(15, 15))
+        fig2, (ax, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(15, 15))
 
-    seen_features = set()
+        seen_features = set()
 
-    for condition, feature, count, relative_count in zip(condition_df["Condition"], condition_df["Feature"], condition_df["count"], condition_df["Relative_count"]):
-        color = color_map[feature]
-        label = feature if feature not in seen_features else None
-        ax.bar(condition, count, label=label, bottom=bottom[condition], color=color)
-        ax2.bar(condition, relative_count, label=label, bottom=relative_bottom[condition], color=color)
-        bottom[condition] += count
-        relative_bottom[condition] += relative_count
-        seen_features.add(feature)
+        for condition, feature, count, relative_count in zip(condition_df["Condition"], condition_df["Feature"], condition_df["count"], condition_df["Relative_count"]):
+            color = color_map[feature]
+            label = feature if feature not in seen_features else None
+            ax.bar(condition, count, label=label, bottom=bottom[condition], color=color)
+            ax2.bar(condition, relative_count, label=label, bottom=relative_bottom[condition], color=color)
+            bottom[condition] += count
+            relative_bottom[condition] += relative_count
+            seen_features.add(feature)
 
-    ax2.legend(bbox_to_anchor=(1.01, 1))
-    ax.set_ylabel("Absolute modification site abundance")
-    ax2.set_ylabel("Relative modification site abundance")
-    ax.set_xlabel("Condition")
-    ax2.set_xlabel("Condition")
-    ax.tick_params(axis='both', which='major', labelsize=10)
-    ax.tick_params(axis='both', which='minor', labelsize=10)
-    ax2.tick_params(axis='both', which='major', labelsize=10)
-    ax2.tick_params(axis='both', which='minor', labelsize=10)
-    plt.tight_layout()
-    return fig, fig2
+        ax2.legend(bbox_to_anchor=(1.01, 1))
+        ax.set_ylabel("Absolute modification site abundance")
+        ax2.set_ylabel("Relative modification site abundance")
+        ax.set_xlabel("Condition")
+        ax2.set_xlabel("Condition")
+        ax.tick_params(axis='both', which='major', labelsize=10)
+        ax.tick_params(axis='both', which='minor', labelsize=10)
+        ax2.tick_params(axis='both', which='major', labelsize=10)
+        ax2.tick_params(axis='both', which='minor', labelsize=10)
+        plt.tight_layout()
+        return fig, fig2
 
 def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_dim = 500, UTR3_dim = 500, CDS_dim = 1000, normalization = "max", gene_id = "", mod_type="", coverage_filter = 0, count_type="inclusive"):
     df = df.sort("Gene_id")

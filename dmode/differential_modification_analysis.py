@@ -11,6 +11,7 @@ from scipy.stats import f, chi2, rankdata
 from tqdm import tqdm
 from dmode.dmode import DmodE
 import math
+import warnings
 
 def logReg(
     dmode_obj,
@@ -107,11 +108,14 @@ def logReg(
     vars_combined_dummies = pd.get_dummies(vars_combined, drop_first=True)
     modelMat = sm.add_constant(vars_combined_dummies)
     modelMat = modelMat.astype(float)
-    glm_full = sm.GLM(proportion_mod_by_all, modelMat, family=sm.families.Binomial(), var_weights=number_of_all_reads)
-    logReg_obj = glm_full.fit()
-    fitted_values = logReg_obj.fittedvalues
-    number_of_parameters = len(logReg_obj.params)
-
+    # Catch warnings when fitting the model
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        glm_full = sm.GLM(proportion_mod_by_all, modelMat, family=sm.families.Binomial(), var_weights=number_of_all_reads)
+        logReg_obj = glm_full.fit()
+        fitted_values = logReg_obj.fittedvalues
+        number_of_parameters = len(logReg_obj.params)
+    
     if vars_combined.shape[1] > 1:
         covariat_matrix = sm.add_constant(
             pd.get_dummies(vars_combined.iloc[:, 1:], drop_first=True)
