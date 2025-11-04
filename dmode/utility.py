@@ -96,8 +96,8 @@ def parse_gtf(filepath_or_buffer, split_attributes=True, features=None):
         filepath_or_buffer,
         separator="\t",
         has_header=False,
-        comment_char="#",
         new_columns=required_columns,
+        comment_prefix="#",
         null_values=".",
         infer_schema_length=1000,
         dtypes={
@@ -113,7 +113,6 @@ def parse_gtf(filepath_or_buffer, split_attributes=True, features=None):
         },
         low_memory=True
     )
-
     # Fill NA frame values with "0"
     df = df.with_columns(pl.col("frame").fill_null("0"))
 
