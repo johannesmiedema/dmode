@@ -1131,12 +1131,12 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                     dim = UTR3_dim
                 
                 # Augment modification counter arrays
-                single_counter[shift + min(max(int(rel_position * dim) - 1,0), dim-1)] += 1
-                if single_coverage_counter[shift + min(max(int(rel_position * dim) - 1,0), dim-1)] == 0 or last_sample != sample:
+                single_counter[shift + min(max(int(rel_position * dim),0), dim-1)] += 1
+                if single_coverage_counter[shift + min(max(int(rel_position * dim),0), dim-1)] == 0 or last_sample != sample:
                     last_sample = sample
-                    single_coverage_counter[shift + min(max(int(rel_position * dim) - 1,0), dim-1)] += coverage
-                exon_start = shift + min(max(int(rel_exon_start * dim) - 1,0), dim-1)
-                exon_end = shift + min(max(int(rel_exon_end * dim) - 1, 0), dim-1)
+                    single_coverage_counter[shift + min(max(int(rel_position * dim),0), dim-1)] += coverage
+                exon_start = shift + min(max(int(rel_exon_start * dim),0), dim-1)
+                exon_end = shift + min(max(int(rel_exon_end * dim), 0), dim-1)
   
             if count_type == "exclusive":
                 UTR5_split_counter = []
