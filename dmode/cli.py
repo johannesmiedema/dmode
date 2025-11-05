@@ -1222,7 +1222,7 @@ def initialize_gene_expression_and_modification_analysis(args):
     return DmodE_object, counts_df, condition_dict
 
 
-def expression_and_modification_analysis(args):
+def gene_expression_and_modification_analysis(args):
     """
     Perform integrated differential gene expression and RNA modification analysis.
 
@@ -1448,8 +1448,348 @@ def expression_and_modification_analysis(args):
                 expression_modification_correlation_scatterplot(comparison_data, args.output_folder)
             except ValueError:
                 print("Regression scatterplot could not be calculated from the data.")
-                
+                pass
 
+def initialize_transcript_expression_and_modification_analysis(args):
+    """
+    Initialize combined transcript expression and modification analysis.
+
+    This function prepares both transcript expression and RNA modification data for
+    integrated differential analysis using the `DmodE` framework. It preprocesses
+    read count and modification datasets, extracts differential modification sites,
+    and returns data structures required for downstream correlation or joint
+    expression–modification studies.
+
+    Input data can be provided either through metadata files (for both expression
+    and modification datasets) or as explicit lists of file paths and condition
+    labels.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata_modkit_file : str
+            Path to a metadata file describing samples and conditions for
+            RNA modification (modkit) data.
+        metadata_count_file : str
+            Path to a metadata file describing samples and conditions for
+            gene expression (count) data.
+        data_count_files : list of str
+            List of expression count files used if no metadata file is provided.
+        data_mod_bed_files : list of str
+            List of BED files containing per-site RNA modification data.
+        conditions : list of str
+            Experimental condition labels corresponding to the input samples.
+        samplenames : list of str
+            Sample names corresponding to the data files.
+        reference_levels : list of str
+            Reference condition(s) used as baseline(s) for both expression and
+            modification analysis.
+        minimum_coverage : int
+            Minimum read coverage required for a site to be included in
+            modification analysis.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for inclusion in analysis.
+        pvalue_correction : str
+            Method used for multiple testing correction of modification site
+            p-values (e.g., `"fdr_bh"`, `"bonferroni"`).
+        output_folder : str
+            Directory where intermediate and output files will be saved.
+
+    Returns
+    -------
+    tuple
+        A tuple containing:
+
+        DmodE_object : DmodE
+            The initialized analysis object containing both expression and
+            modification data.
+        counts_df : pandas.DataFrame
+            A gene-level expression matrix for all samples.
+        condition_dict : dict
+            A dictionary mapping sample names to experimental conditions.
+
+    Raises
+    ------
+    ValueError
+        If neither metadata files nor explicit file and condition lists are provided.
+
+    Workflow
+    --------
+    1. Initializes a `DmodE` object for managing both data types.
+    2. Preprocesses transcript expression data using `diff_transcr_exp_preprocess_data`.
+    3. Preprocesses modification data using `diff_gene_mod_preprocess_data`.
+    4. Extracts differential modification sites via `diff_gene_mod_cond_extraction`.
+    5. Returns the processed data structures for downstream analyses.
+
+    Notes
+    -----
+    - If both metadata-based and direct file input modes are provided, the metadata
+      files take precedence.
+    - The function prepares the data for joint analyses, such as correlating
+      expression changes with modification dynamics at the gene level.
+    - Differential modification extraction is performed automatically during
+      initialization to ensure the availability of processed results for subsequent
+      analyses.
+
+    See Also
+    --------
+    DmodE.diff_gene_exp_preprocess_data : Preprocessing routine for gene expression data.
+    DmodE.diff_gene_mod_preprocess_data : Preprocessing routine for RNA modification data.
+    diff_gene_mod_cond_extraction : Extraction of condition-specific differential modification sites.
+    """    
+    print("### Extract differential modification sites ###")
+    DmodE_object = DmodE()
+    if args.metadata_modkit_file != "" and args.metadata_count_file:
+        counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
+        DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+        #Continue with differential modification analysis and extraction
+        diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
+    elif args.data_count_files != [] and args.data_mod_bed_files != [] and args.conditions != []:
+        counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+          # Filter data by specified modification types if provided
+    if hasattr(args, 'modification') and args.modification:
+        modification_codes = []
+        for mod_type in args.modification:
+            if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+            else:
+                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+        if modification_codes:
+            filter_dmode_data_by_modification(DmodE_object, modification_codes)     
+
+        #Continue with differential modification analysis and extraction
+        diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
+    else:
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+    return DmodE_object, counts_df, condition_dict
+
+
+
+def transcript_expression_and_modification_analysis(args):
+    """
+    Perform integrated differential transcript expression and RNA modification analysis.
+
+    This function executes the full workflow for joint differential analysis of 
+    transcript expression and RNA modification data across experimental conditions. It 
+    initializes the analysis using `initialize_transcript_expression_and_modification_analysis()`,
+    generates differential modification volcano plots, extracts and annotates significant
+    modification sites, performs differential gene expression testing, and integrates both
+    result types into combined correlation and visualization outputs.
+
+    The analysis supports both metadata-driven and direct file-based modes of input.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata_modkit_file : str
+            Path to a tab-separated metadata file describing sample names, file paths,
+            and conditions for RNA modification (modkit) data.
+        metadata_count_file : str
+            Path to a metadata file describing sample names, file paths,
+            and conditions for transcript expression (count) data.
+        data_count_files : list of str
+            List of transcript count matrix file paths if no metadata file is provided.
+        data_mod_bed_files : list of str
+            List of BED files with per-site RNA modification frequencies.
+        conditions : list of str
+            Experimental condition labels corresponding to each sample.
+        samplenames : list of str
+            Sample names for input files.
+        reference_levels : list of str
+            Condition(s) used as baseline for both expression and modification analysis.
+        chrom : str
+            Chromosome name to restrict modification plots and site extraction to,
+            or empty string `""` to process all chromosomes.
+        gtf_file : str
+            Path to a GTF file used for mapping modification sites to gene coordinates.
+        output_folder : str
+            Directory for saving all generated figures and result tables.
+        alpha_modification : float
+            Significance threshold (p-value) for identifying differentially modified positions.
+        alpha_expression : float
+            Significance threshold (adjusted p-value) for differential expression testing.
+        minimum_coverage : int
+            Minimum read coverage threshold for inclusion of modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency required for analysis.
+        pvalue_correction : str
+            Method for multiple testing correction of modification p-values
+            (e.g., "fdr_bh", "bonferroni").
+
+    Workflow
+    --------
+    1. **Initialization** — Calls 
+       `initialize_transcript_expression_and_modification_analysis()` 
+       to preprocess count and modification data.
+    2. **Modification Analysis**
+       - Generates volcano plots of differential modification per condition comparison.
+       - Extracts significant modification sites by condition and chromosome.
+       - Annotates sites with transcript identifiers using a GTF file.
+    3. **Expression Analysis**
+       - Performs differential expression analysis for each pairwise comparison.
+       - Generates volcano, MA, and heatmap plots for transcript expression data.
+       - Creates sample-to-sample correlation plots.
+    4. **Integration**
+       - Loads generated per-comparison result files.
+       - Merges modification, expression, and gene annotation data.
+       - Generates combined scatterplots showing expression vs. modification differences.
+       - Computes correlation and regression plots where possible.
+
+    Returns
+    -------
+    None
+        Results are written to the specified output folder, including:
+
+        - Volcano and MA plots for both expression and modification analyses.
+        - transcript-level heatmaps across conditions.
+        - Annotated tables of significant modification sites.
+        - Correlation scatterplots comparing gene expression and modification changes.
+
+    Raises
+    ------
+    ValueError
+        If neither metadata files nor explicit file paths and conditions are provided.
+    FileNotFoundError
+        If required differential analysis output files are missing in the output directory.
+
+    Notes
+    -----
+    - Each condition pair is processed independently to produce both expression and 
+      modification differential results.
+    - Chromosome-specific analyses can be restricted using `--chrom <chromosome>`.
+    - Integrated correlation analyses require both differential expression and 
+      modification results to be successfully generated.
+
+    See Also
+    --------
+    initialize_transcript_expression_and_modification_analysis : Prepares inputs for this workflow.
+    diff_gene_mod_cond_generate_volcano_plot_single_chr : Generates single-chromosome volcano plots.
+    diff_gene_mod_cond_extract_significant_positions : Extracts significantly modified sites.
+    diff_exp_analysis : Performs differential expression testing.
+    expression_modification_correlation_scatterplot : Computes and plots gene-level correlations.
+    gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
+    """
+    print("### Combined differential expression and modification analysis between conditions ###")
+    DmodE_object, counts_df, condition_dict = initialize_transcript_expression_and_modification_analysis(args)
+    
+    print("### Generate volcano plots ###")
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        if args.chrom == "":
+            fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+            )
+            if args.output_folder != "":
+                os.makedirs(args.output_folder, exist_ok=True)
+                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
+                fig1.savefig(
+                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
+                )
+    print("### Collect significant differentially modified positions ###")
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        reference_level = comparison.split("_VS_")[0]
+        cond_level = comparison.split("_VS_")[1]
+        if args.chrom == "":
+            diff_transcript_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
+                ref_level=reference_level,
+                cond_level=cond_level,
+                alpha=args.alpha,
+                chr="",
+                output_folder=args.output_folder,
+            )
+        else:
+            diff_transcript_mod_cond_extract_significant_positions(
+                dmode_obj=DmodE_object,
+                ref_level=reference_level,
+                cond_level=cond_level,
+                alpha=args.alpha,
+                chr=args.chrom,
+                output_folder=args.output_folder,
+            )
+    print("### Associate gene ids to significant differentially modified positions ###")
+    gtf_df = gtf_to_df(args.gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+        reference_level = comparison.split("_VS_")[0]
+        cond_level = comparison.split("_VS_")[1]
+        diff_transcript_mod_cond_extract_significant_transcripts(
+            dmode_obj=DmodE_object,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=reference_level,
+            cond_level=cond_level,
+            alpha=args.alpha,
+            genes_only=True,
+            output_folder=args.output_folder,
+        )
+
+    # RUN PLOTTING FUNCTIONS FOR TRANSCRPT EXPRESSION ANALYSIS
+    
+    for reference in np.unique(args.reference_levels):
+        for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
+            if condition != reference:
+                print(condition, reference)
+                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
+                diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
+                diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
+                diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
+
+    # PROCEED WITH COUPLED MODIFICATION AND EXPRESSION ANALYSIS
+    
+    comparison_dirs = [d for d in os.listdir(args.output_folder) if os.path.isdir(os.path.join(args.output_folder, d)) and '_VS_' in d]
+    if not comparison_dirs:
+        print(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {args.output_folder}.")
+        print("Please run differential gene expression and modification analysis first!")
+        return
+    comparison_data = {}
+    for comp_dir in comparison_dirs:
+        comp_path = os.path.join(args.output_folder, comp_dir)
+        mod_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod.tsv")
+        annotation_file = os.path.join(comp_path, f"{comp_dir}_diff_gene_mod_genes.tsv")
+        exp_file = os.path.join(comp_path, f"{comp_dir}_genome_diff_expression_results.tsv")
+        mod_df = None
+        exp_df = None
+        if not os.path.exists(mod_file):
+            print(f"[ERROR] No Modification Analysis file found in {comp_dir}")
+        else:
+            mod_df = pd.read_csv(mod_file, sep='\t')
+        if not os.path.exists(exp_file):
+            print(f"[ERROR] No differential Gene Expression file found in {comp_dir}")
+        else:
+            exp_df = pd.read_csv(exp_file, sep='\t')
+        if not os.path.exists(annotation_file):
+            print(f"[ERROR] No annotatet modification sites file found in {comp_dir}")
+        else:
+            annotation_df = pd.read_csv(annotation_file, sep='\t')    
+        comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
+        if mod_df is not None and exp_df is not None:
+            print(f"Loaded: {comp_dir}")
+            gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder)
+            try:
+                expression_modification_correlation_scatterplot(comparison_data, args.output_folder)
+            except ValueError:
+                print("Regression scatterplot could not be calculated from the data.")
 
 
 def main():
@@ -1827,8 +2167,8 @@ def main():
 
     
     ## Expression and modification analysis (Genome based)##
-    expression_and_modification_analysis_parser = subparsers.add_parser("diff_gene_expression_and_modification", 
-                                                                        help="Combined differential expression and modification analysis between conditions",
+    gene_expression_and_modification_analysis_parser = subparsers.add_parser("diff_gene_expression_and_modification", 
+                                                                        help="Combined differential gene expression and modification analysis between conditions",
                                                                         description="""Perform integrated differential gene expression and RNA modification analysis.
 
                                                                         This function executes the full workflow for joint analysis of gene expression
@@ -1841,86 +2181,204 @@ def main():
                                                                         """,
                                                                         formatter_class=argparse.RawTextHelpFormatter)
 
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--metadata_count_file","-m",dest="metadata_count_file",type= str,
         help="Path to metadatafile for FeatureCounts tables carrying the columns File, Sample and Condition",
         default=""
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--metadata_modkit_bed_file","-n",dest="metadata_modkit_file",type= str,
         help="Path to metadatafile for Modkit bed files carrying the columns File, Sample and Condition",
         default=""
     )
     
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--data-count-files","-d",dest="data_count_files",nargs="+",type=str,
         help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention modkit based bed files, conditions and samplenames as well.",
         default=[]
     )
     
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--data-mod-bed-files","-D",dest="data_mod_bed_files",nargs="+",type=str,
         help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention feture count based count files, conditions and samplenames as well.",
         default=[]
     )
     
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--conditions","-c",dest="conditions",nargs="+",type=str,
         help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
         default=[]
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--samplenames","-s",dest="samplenames",nargs="+",type=str,
         help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
         default=[]
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         default=[]
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
         default=0.01
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
         default=0.01
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         default=""
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method for modification detection. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
         default=""
     )
-    expression_and_modification_analysis_parser.add_argument(
+    gene_expression_and_modification_analysis_parser.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
     )
-    expression_and_modification_analysis_parser.set_defaults(func=expression_and_modification_analysis)
+    gene_expression_and_modification_analysis_parser.set_defaults(func=gene_expression_and_modification_analysis)
+
+
+    ## Expression and modification analysis (Transcriptome based)##
+    transcriptome_expression_and_modification_analysis_parser = subparsers.add_parser("diff_transcript_expression_and_modification", 
+                                                                        help="Combined differential transcript expression and modification analysis between conditions",
+                                                                        description="""Perform integrated differential transcript expression and RNA modification analysis.
+
+                                                                        This function executes the full workflow for joint analysis of transcript expression
+                                                                        and RNA modification across experimental conditions. It generates differential
+                                                                        expression and modification results, plots (volcano, MA, heatmaps), and
+                                                                        correlation analyses between gene expression changes and modification dynamics.
+
+                                                                        Input can be provided via metadata files or explicit file lists. Results are
+                                                                        written to the specified output folder.
+                                                                        """,
+                                                                        formatter_class=argparse.RawTextHelpFormatter)
+
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--metadata_count_file","-m",dest="metadata_count_file",type= str,
+        help="Path to metadatafile for FeatureCounts tables carrying the columns File, Sample and Condition",
+        default=""
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--metadata_modkit_bed_file","-n",dest="metadata_modkit_file",type= str,
+        help="Path to metadatafile for Modkit bed files carrying the columns File, Sample and Condition",
+        default=""
+    )
+    
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--data-count-files","-d",dest="data_count_files",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention modkit based bed files, conditions and samplenames as well.",
+        default=[]
+    )
+
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--data-mod-bed-files","-D",dest="data_mod_bed_files",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention feture count based count files, conditions and samplenames as well.",
+        default=[]
+    )
+
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
+        default=[]
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
+        default=[]
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        default=[]
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
+        default=0.01
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
+        default=0.01
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        default=""
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--chromosome","-x",dest="chrom",type=str,
+        help="Provide a chromosome of interest occuring in your dataset.",
+        default=""
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method for modification detection. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        default=""
+    )
+    transcriptome_expression_and_modification_analysis_parser.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
+    )
+    transcriptome_expression_and_modification_analysis_parser.set_defaults(func=transcriptome_expression_and_modification_analysis_parser)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     
     
     # Parse and run
