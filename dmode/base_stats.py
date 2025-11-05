@@ -44,7 +44,7 @@ def generate_UMAP_plot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -157,7 +157,7 @@ def generate_PCA_Plot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -259,7 +259,7 @@ def generate_modsite_barplot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -332,7 +332,7 @@ def generate_modification_distribution_plot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -408,7 +408,7 @@ def generate_modification_violin_plot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -514,7 +514,7 @@ def generate_sample_to_sample_correlation_plot(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -600,7 +600,7 @@ def barplot_intersections_database(
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
@@ -731,7 +731,7 @@ def prepare_gene_body_coverage(gtf_file):
     if not isinstance(gtf_df, pl.DataFrame):
         gtf_df = pl.from_pandas(gtf_df)
 
-    gtf_df = gtf_df.with_column(
+    gtf_df = gtf_df.with_columns(
     ((pl.col("end") - pl.col("start")).abs() + 1).alias("length"))
 
     print("### Prepare datasets ###")
@@ -821,26 +821,26 @@ def prepare_gene_body_coverage(gtf_file):
         if strand == "+":
             UTR = UTR.with_columns(
                 pl.when(pl.col("end") <= CDS_start)
-                .then("5'UTR")
+                .then(pl.lit("5'UTR"))
                 .when(pl.col("start") >= CDS_end)
-                .then("3'UTR")
+                .then(pl.lit("3'UTR"))
                 .otherwise(pl.col("feature"))
                 .alias("feature")
             )
         else:
             UTR = UTR.with_columns(
                 pl.when(pl.col("end") <= CDS_start)
-                .then("3'UTR")
+                .then(pl.lit("3'UTR"))
                 .when(pl.col("start") >= CDS_end)
-                .then("5'UTR")
+                .then(pl.lit("5'UTR"))
                 .otherwise(pl.col("feature"))
                 .alias("feature")
             )
 
         comp = pl.concat([CDS, UTR], how="vertical").sort("start")
         comp = comp.with_columns([
-            pl.col("length").cumsum().alias("feature_end"),
-            (pl.col("length").cumsum() - pl.col("length") + 1).alias("feature_start")
+            pl.col("length").cum_sum().alias("feature_end"),
+            (pl.col("length").cum_sum() - pl.col("length") + 1).alias("feature_start")
         ])
         return comp
 
@@ -848,8 +848,8 @@ def prepare_gene_body_coverage(gtf_file):
     print("### Concatenate ###")
     gene_body_df = (
     all_feats
-    .groupby("transcript_id", maintain_order=True)
-    .apply(annotate_transcript)
+    .group_by("transcript_id", maintain_order=True)
+    .map_groups(annotate_transcript)
     )
     return gtf_df, gene_body_df
 
@@ -901,7 +901,7 @@ def metagene_stacked_barplot(df):
         # --------------------------
         # First aggregate per group
         condition_df = (
-            df.groupby(["Condition", "Feature"])
+            df.group_by(["Condition", "Feature"])
             .agg(pl.col("count").sum().alias("count"))
         )
 
@@ -1131,12 +1131,12 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                     dim = UTR3_dim
                 
                 # Augment modification counter arrays
-                single_counter[shift + int(rel_position * dim) - 1] += 1
-                if single_coverage_counter[shift + int(rel_position * dim) - 1] == 0 or last_sample != sample:
+                single_counter[shift + min(max(int(rel_position * dim),0), dim-1)] += 1
+                if single_coverage_counter[shift + min(max(int(rel_position * dim),0), dim-1)] == 0 or last_sample != sample:
                     last_sample = sample
-                    single_coverage_counter[shift + int(rel_position * dim) - 1] += coverage
-                exon_start = max(shift + int(rel_exon_start * dim) - 1,0)
-                exon_end = max(shift + int(rel_exon_end * dim) - 1, 0)
+                    single_coverage_counter[shift + min(max(int(rel_position * dim),0), dim-1)] += coverage
+                exon_start = shift + min(max(int(rel_exon_start * dim),0), dim-1)
+                exon_end = shift + min(max(int(rel_exon_end * dim), 0), dim-1)
   
             if count_type == "exclusive":
                 UTR5_split_counter = []
@@ -1158,7 +1158,7 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                     UTR5_split_coverage_counter = np.interp(target_size, original_size, UTR5_split_coverage_counter)
                     single_counter[0:UTR5_dim] = UTR5_split_counter 
                     single_coverage_counter[0:UTR5_dim] = UTR5_split_coverage_counter 
-
+                    
                 CDS_split_counter = []
                 CDS_split_coverage_counter = []
                 for exon in exon_CDS_boundaries:
@@ -1166,6 +1166,7 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                     exon_end = exon[1]
                     CDS_split_counter = CDS_split_counter + list(single_counter[exon_start:exon_end + 1])
                     CDS_split_coverage_counter = CDS_split_coverage_counter + list(single_coverage_counter[exon_start:exon_end + 1])
+                    
                 original_size = np.linspace(0, 1, num=len(CDS_split_counter))
                 target_size = np.linspace(0, 1, num=CDS_dim)
                 if len(CDS_split_counter) == 0:
@@ -1178,6 +1179,7 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                     CDS_split_coverage_counter = np.interp(target_size, original_size, CDS_split_coverage_counter)
                     single_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_counter
                     single_coverage_counter[UTR5_dim:UTR5_dim + CDS_dim] = CDS_split_coverage_counter     
+                    
                 UTR3_split_counter = []
                 UTR3_split_coverage_counter = []
                 if len(exon_UTR3_boundaries) == 0:
@@ -1266,7 +1268,6 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
 
 
 def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplenames, normalization="max", coverage_filter=0, mod_type="", gene_id="", output_folder=""):
-
     # Keep only necessary columns to reduce memory
     gene_body_df = gene_body_df.select([
         "seqname", "start", "end", "feature", "strand",
@@ -1286,7 +1287,7 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
 
     #For forward strand genes, get min start and max end per gene
     full_gene_body_df = (
-        gene_body_df.groupby(["Gene_id","Feature"])
+        gene_body_df.group_by(["Gene_id","Feature"])
         .agg(
             [
                 pl.col("Chromosome").first().alias("Chromosome"),
@@ -1300,7 +1301,7 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
     full_gene_body_pr = pr.PyRanges(
         full_gene_body_df.to_pandas()
     )
-    
+
 
     results = []
     feature_distributions = []
@@ -1347,7 +1348,7 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
             ).alias("Position_token")
         )
         feature_value_counts_df = feature_value_counts_df.unique(subset=["Position_token"], keep="first")
-        feature_value_counts_df = feature_value_counts_df.groupby(["Sample","Feature"]).count()
+        feature_value_counts_df = feature_value_counts_df.group_by(["Sample","Feature"]).count()
         feature_value_counts_df = feature_value_counts_df.with_columns(pl.lit(condition).alias("Condition"))
         feature_distributions.append(feature_value_counts_df)
         results.append(overlap_df)
@@ -1379,7 +1380,7 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
             "a":"m6A",
             "69426": "Am",
             "17596": "Ino",
-            "17802": "psU",
+            "17802": "pseU",
             "19227": "Um",
             "19229": "Gm",
             "19228": "Cm",
