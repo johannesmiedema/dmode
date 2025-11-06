@@ -1183,7 +1183,26 @@ def initialize_gene_expression_and_modification_analysis(args):
     """    
     print("### Extract differential modification sites ###")
     DmodE_object = DmodE()
-    if args.metadata_modkit_file != "" and args.metadata_count_file:
+    
+    # Validate input: require BOTH metadata files OR BOTH data file lists with conditions/samplenames
+    has_metadata = args.metadata_modkit_file != "" and args.metadata_count_file != ""
+    has_data_files = (args.data_count_files != [] and args.data_mod_bed_files != [] and 
+                      args.conditions != [] and args.samplenames != [])
+    
+    if not has_metadata and not has_data_files:
+        raise ValueError(
+            "Invalid input combination. You must provide EITHER:\n"
+            "  1) Both --metadata_count_file AND --metadata_modkit_bed_file, OR\n"
+            "  2) Both --data-count-files AND --data-mod-bed-files (with --conditions and --samplenames)"
+        )
+    
+    if has_metadata and has_data_files:
+        raise ValueError(
+            "Conflicting input: Cannot use both metadata files and explicit data file lists. "
+            "Choose one input mode."
+        )
+    
+    if has_metadata:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
@@ -1201,7 +1220,7 @@ def initialize_gene_expression_and_modification_analysis(args):
         #Continue with differential modification analysis and extraction
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
-    elif args.data_count_files != [] and args.data_mod_bed_files != [] and args.conditions != []:
+    elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
@@ -1219,8 +1238,6 @@ def initialize_gene_expression_and_modification_analysis(args):
             #Continue with differential modification analysis and extraction
             diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
-    else:
-        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object, counts_df, condition_dict
 
 
@@ -1548,7 +1565,26 @@ def initialize_transcript_expression_and_modification_analysis(args):
     """    
     print("### Extract differential modification sites ###")
     DmodE_object = DmodE()
-    if args.metadata_modkit_file != "" and args.metadata_count_file:
+    
+    # Validate input: require BOTH metadata files OR BOTH data file lists with conditions/samplenames
+    has_metadata = args.metadata_modkit_file != "" and args.metadata_count_file != ""
+    has_data_files = (args.data_count_files != [] and args.data_mod_bed_files != [] and 
+                      args.conditions != [] and args.samplenames != [])
+    
+    if not has_metadata and not has_data_files:
+        raise ValueError(
+            "Invalid input combination. You must provide EITHER:\n"
+            "  1) Both --metadata_count_file AND --metadata_modkit_bed_file, OR\n"
+            "  2) Both --data-count-files AND --data-mod-bed-files (with --conditions and --samplenames)"
+        )
+    
+    if has_metadata and has_data_files:
+        raise ValueError(
+            "Conflicting input: Cannot use both metadata files and explicit data file lists. "
+            "Choose one input mode."
+        )
+    
+    if has_metadata:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
@@ -1566,7 +1602,7 @@ def initialize_transcript_expression_and_modification_analysis(args):
         #Continue with differential modification analysis and extraction
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
-    elif args.data_count_files != [] and args.data_mod_bed_files != [] and args.conditions != []:
+    elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
@@ -1584,8 +1620,6 @@ def initialize_transcript_expression_and_modification_analysis(args):
             #Continue with differential modification analysis and extraction
             diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
-    else:
-        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object, counts_df, condition_dict
 
 
@@ -1826,69 +1860,77 @@ def main():
                                                     """,
                                                     formatter_class=argparse.RawTextHelpFormatter
                                                 )
-    basic_statistics_parser.add_argument(
+    
+    # Required arguments
+    required_basic_stats = basic_statistics_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files
+    input_group = required_basic_stats.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
         default=""
     )
-    basic_statistics_parser.add_argument(
+    input_group.add_argument(
         "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions and data-files as well.",
+        help="Provide every single data file separately here (requires --conditions and --samplenames).",
         default=[]
     )
-    basic_statistics_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplnames as well.",
-        default=[]
-    )
-    basic_statistics_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single sample of a sample separately here. When using this option you need to mention data-files and conditions as well.",
-        default=[]
-    )
-    basic_statistics_parser.add_argument(
+    required_basic_stats.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_basic_stats.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_basic_stats.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_basic_stats = basic_statistics_parser.add_argument_group('optional arguments')
+    optional_basic_stats.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_basic_stats.add_argument(
         "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
         default=0.01
     )
-    basic_statistics_parser.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    basic_statistics_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
-        default=""
-    )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
         help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
         default=""
     )
-    basic_statistics_parser.add_argument(
+    optional_basic_stats.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -1910,64 +1952,73 @@ def main():
                                                                 Input can be provided via a metadata file or direct BED files with modification data.
                                                                 """,
                                                                 formatter_class=argparse.RawTextHelpFormatter)
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    
+    # Required arguments
+    required_gene_mod = diff_gene_mod_cond_comparison_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files. For the latter, conditions and samplenames
+    # must be provided (this is validated at runtime in the handler functions).
+    input_group = required_gene_mod.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
         default=""
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    input_group.add_argument(
         "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions and samplenames as well.",
+        help="Provide every single data file separately here (requires --conditions and --samplenames).",
         default=[]
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
-        default=[]
-    )
-    diff_gene_mod_cond_comparison_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
-        default=[]
-    )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    required_gene_mod.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_gene_mod.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_gene_mod.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_gene_mod = diff_gene_mod_cond_comparison_parser.add_argument_group('optional arguments')
+    optional_gene_mod.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="OPTIONAL Provide a threshold for statistical tests",
+    optional_gene_mod.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_gene_mod.add_argument(
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
         default=0.01
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    optional_gene_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    optional_gene_mod.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    optional_gene_mod.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    optional_gene_mod.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    diff_gene_mod_cond_comparison_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
-        default=""
-    )
-    diff_gene_mod_cond_comparison_parser.add_argument(
+    optional_gene_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -1990,67 +2041,76 @@ def main():
                                                                     """,
                                                                     formatter_class=argparse.RawTextHelpFormatter
                                                                     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    
+    # Required arguments
+    required_transcript_mod = diff_transcript_mod_cond_comparison_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files. For the latter, conditions and samplenames
+    # must be provided (this is validated at runtime in the handler functions).
+    input_group = required_transcript_mod.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
         default=""
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    input_group.add_argument(
         "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        help="Provide every single data file separately here (requires --conditions and --samplenames).",
         default=[]
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files as well.",
-        default=[]
-    )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
-        default=[]
-    )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    required_transcript_mod.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_transcript_mod.add_argument(
+        "--gtf_file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_transcript_mod.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
+        help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_transcript_mod = diff_transcript_mod_cond_comparison_parser.add_argument_group('optional arguments')
+    optional_transcript_mod.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_transcript_mod.add_argument(
         "--alpha", "-a", dest="alpha", type=float, 
         help="Provide a threshold for statistical tests",
         default=0.01
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
-        "--gtf_file", "-g", dest="gtf_file", type=str,
-        help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
         "--gene_of_interest", "-x", dest="chrom", type=str,
         help="Provide a gene of interest occuring in your dataset.",
         default=""
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
         "--coverage_filter", "-f", dest="minimum_coverage", type=int,
         help="Define a minimum coverage",
         default=20
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
         "--frequency_filter", "-q", dest="minimum_mod_frequency", type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder", type=str, 
-        help="Path to output folder",
-        default=""
-    )
-    diff_transcript_mod_cond_comparison_parser.add_argument(
+    optional_transcript_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -2074,45 +2134,54 @@ def main():
                                                                 Input can be provided via metadata files or direct count matrices.
                                                                 """,
                                                                 formatter_class=argparse.RawTextHelpFormatter)
-    diff_gene_exp_cond_comparison_parser.add_argument(
+    
+    # Required arguments
+    required_gene_exp = diff_gene_exp_cond_comparison_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files. For the latter, conditions and samplenames
+    # must be provided (this is validated at runtime in the handler functions).
+    input_group = required_gene_exp.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
         "--metadata", "-m", dest="metadata", type= str,
         help="Path to metadatafile carrying the columns File, Sample and Condition",
         default=""
     )
-    diff_gene_exp_cond_comparison_parser.add_argument(
+    input_group.add_argument(
         "--data-files", "-d", dest="data_files", nargs="+", type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+        help="Provide count matrix files here (requires --conditions and --samplenames).",
         default=[]
     )
-    diff_gene_exp_cond_comparison_parser.add_argument(
+    required_gene_exp.add_argument(
+        "--reference_level", "-r", dest="reference_levels", nargs="+", type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_gene_exp.add_argument(
+        "--gtf-file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_gene_exp.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
+        help="Path to output folder", 
+        required=True
+    )
+    
+    # Optional arguments
+    optional_gene_exp = diff_gene_exp_cond_comparison_parser.add_argument_group('optional arguments')
+    optional_gene_exp.add_argument(
         "--conditions", "-c", dest="conditions", nargs="+", type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here.",
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    diff_gene_exp_cond_comparison_parser.add_argument(
+    optional_gene_exp.add_argument(
         "--samplenames", "-s", dest="samplenames", nargs="+", type=str,
         help="Samplenames for the provided data files.",
         default=[]
     )
-    diff_gene_exp_cond_comparison_parser.add_argument(
-        "--reference_level", "-r", dest="reference_levels", nargs="+", type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    diff_gene_exp_cond_comparison_parser.add_argument(
+    optional_gene_exp.add_argument(
         "--alpha", "-a", dest="alpha", type=float, 
         help="Provide a threshold for statistical tests",
         default=0.01
-    )
-    diff_gene_exp_cond_comparison_parser.add_argument(
-        "--gtf-file", "-g", dest="gtf_file", type=str,
-        help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    diff_gene_exp_cond_comparison_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder", type=str, 
-        help="Path to output folder", 
-        default=""
     )
     diff_gene_exp_cond_comparison_parser.set_defaults(func=differential_gene_expression_analysis)
 
@@ -2134,44 +2203,52 @@ def main():
                                                                     formatter_class=argparse.RawTextHelpFormatter
                                                                     )
 
-    diff_transcript_exp_cond_comparison_parser.add_argument(
+    # Required arguments
+    required_transcript_exp = diff_transcript_exp_cond_comparison_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files. For the latter, conditions and samplenames
+    # must be provided (this is validated at runtime in the handler functions).
+    input_group = required_transcript_exp.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File, Sample and Condition",
         default=""
     )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--data-files","-d",dest="data_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention conditions as well.",
+    input_group.add_argument(
+        "--data-files", "-d", dest="data_files", nargs="+", type=str,
+        help="Provide count matrix files here (requires --conditions and --samplenames).",
         default=[]
     )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here.",
+    required_transcript_exp.add_argument(
+        "--reference_level", "-r", dest="reference_levels", nargs="+", type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_transcript_exp.add_argument(
+        "--gtf_file", "-g", dest="gtf_file", type=str,
+        help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_transcript_exp.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str, 
+        help="Path to output folder", 
+        required=True
+    )
+    
+    # Optional arguments
+    optional_transcript_exp = diff_transcript_exp_cond_comparison_parser.add_argument_group('optional arguments')
+    optional_transcript_exp.add_argument(
+        "--conditions", "-c", dest="conditions", nargs="+", type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+    optional_transcript_exp.add_argument(
+        "--samplenames", "-s", dest="samplenames", nargs="+", type=str,
         help="Samplenames for the provided data files.",
         default=[]
     )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--reference_level","-r",dest="reference_levels",nargs="+",type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        default=[]
-    )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
+    optional_transcript_exp.add_argument(
         "--alpha", "-a", dest="alpha", type=float, help="Provide a threshold for statistical tests",
         default=0.01
-    )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--gtf-file", "-g", dest="gtf_file", type=str,
-        help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    diff_transcript_exp_cond_comparison_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder", type=str, 
-        help="Path to output folder",
-        default=""
     )
     diff_transcript_exp_cond_comparison_parser.set_defaults(func=differential_transcript_expression_analysis)
 
@@ -2191,81 +2268,86 @@ def main():
                                                                         """,
                                                                         formatter_class=argparse.RawTextHelpFormatter)
 
-    gene_expression_and_modification_analysis_parser.add_argument(
+    # Required arguments
+    required_gene_expr_mod = gene_expression_and_modification_analysis_parser.add_argument_group('required arguments')
+    # Input mode 1: Both metadata files (count + modkit)
+    required_gene_expr_mod.add_argument(
         "--metadata_count_file","-m",dest="metadata_count_file",type= str,
-        help="Path to metadatafile for FeatureCounts tables carrying the columns File, Sample and Condition",
+        help="Path to metadatafile for FeatureCounts tables (columns: File, Sample, Condition). Requires --metadata_modkit_bed_file.",
         default=""
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    required_gene_expr_mod.add_argument(
         "--metadata_modkit_bed_file","-n",dest="metadata_modkit_file",type= str,
-        help="Path to metadatafile for Modkit bed files carrying the columns File, Sample and Condition",
+        help="Path to metadatafile for Modkit bed files (columns: File, Sample, Condition). Requires --metadata_count_file.",
         default=""
     )
     
-    gene_expression_and_modification_analysis_parser.add_argument(
+    # Input mode 2: Both data file lists (count + modkit) with conditions/samplenames
+    required_gene_expr_mod.add_argument(
         "--data-count-files","-d",dest="data_count_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention modkit based bed files, conditions and samplenames as well.",
+        help="List of count files. Requires --data-mod-bed-files, --conditions, and --samplenames.",
         default=[]
     )
-    
-    gene_expression_and_modification_analysis_parser.add_argument(
+    required_gene_expr_mod.add_argument(
         "--data-mod-bed-files","-D",dest="data_mod_bed_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention feture count based count files, conditions and samplenames as well.",
+        help="List of modkit bed files. Requires --data-count-files, --conditions, and --samplenames.",
         default=[]
     )
-    
-    gene_expression_and_modification_analysis_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
-        default=[]
-    )
-    gene_expression_and_modification_analysis_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
-        default=[]
-    )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    required_gene_expr_mod.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_gene_expr_mod.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_gene_expr_mod.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_gene_expr_mod = gene_expression_and_modification_analysis_parser.add_argument_group('optional arguments')
+    optional_gene_expr_mod.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels for each sample (required when using --data-count-files and --data-mod-bed-files).",
         default=[]
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names for each file (required when using --data-count-files and --data-mod-bed-files).",
+        default=[]
+    )
+    optional_gene_expr_mod.add_argument(
         "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
         default=0.01
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
         default=0.01
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method for modification detection. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    gene_expression_and_modification_analysis_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
-        default=""
-    )
-    gene_expression_and_modification_analysis_parser.add_argument(
+    optional_gene_expr_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -2288,81 +2370,86 @@ def main():
                                                                         """,
                                                                         formatter_class=argparse.RawTextHelpFormatter)
 
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    # Required arguments
+    required_transcript_expr_mod = transcriptome_expression_and_modification_analysis_parser.add_argument_group('required arguments')
+    # Input mode 1: Both metadata files (count + modkit)
+    required_transcript_expr_mod.add_argument(
         "--metadata_count_file","-m",dest="metadata_count_file",type= str,
-        help="Path to metadatafile for FeatureCounts tables carrying the columns File, Sample and Condition",
+        help="Path to metadatafile for count tables (columns: File, Sample, Condition). Requires --metadata_modkit_bed_file.",
         default=""
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    required_transcript_expr_mod.add_argument(
         "--metadata_modkit_bed_file","-n",dest="metadata_modkit_file",type= str,
-        help="Path to metadatafile for Modkit bed files carrying the columns File, Sample and Condition",
+        help="Path to metadatafile for Modkit bed files (columns: File, Sample, Condition). Requires --metadata_count_file.",
         default=""
     )
     
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    # Input mode 2: Both data file lists (count + modkit) with conditions/samplenames
+    required_transcript_expr_mod.add_argument(
         "--data-count-files","-d",dest="data_count_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention modkit based bed files, conditions and samplenames as well.",
+        help="List of count files. Requires --data-mod-bed-files, --conditions, and --samplenames.",
         default=[]
     )
-
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    required_transcript_expr_mod.add_argument(
         "--data-mod-bed-files","-D",dest="data_mod_bed_files",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single file separately here. When using this option you need to mention feture count based count files, conditions and samplenames as well.",
+        help="List of modkit bed files. Requires --data-count-files, --conditions, and --samplenames.",
         default=[]
     )
-
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
-        "--conditions","-c",dest="conditions",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single condition of a sample separately here. When using this option you need to mention data-files and samplenames as well.",
-        default=[]
-    )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
-        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
-        help="Instead of providing a metadata file list every single samplename of a sample separately here. When using this option you need to mention data-files and condition as well.",
-        default=[]
-    )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    required_transcript_expr_mod.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_transcript_expr_mod.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_transcript_expr_mod.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_transcript_expr_mod = transcriptome_expression_and_modification_analysis_parser.add_argument_group('optional arguments')
+    optional_transcript_expr_mod.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels for each sample (required when using --data-count-files and --data-mod-bed-files).",
         default=[]
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names for each file (required when using --data-count-files and --data-mod-bed-files).",
+        default=[]
+    )
+    optional_transcript_expr_mod.add_argument(
         "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
         default=0.01
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
         default=0.01
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
-        default=""
-    )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method for modification detection. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
-        default=""
-    )
-    transcriptome_expression_and_modification_analysis_parser.add_argument(
+    optional_transcript_expr_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -2373,16 +2460,3 @@ def main():
     # Parse and run
     args = parser.parse_args()
     args.func(args)
-
-
-# # Mandatory arguments
-# mandatory_group = parser.add_argument_group("Mandatory arguments")
-# mandatory_group.add_argument("--metadata", type=str, help="Metadata file for samples", required=True)
-# mandatory_group.add_argument("--gtf_file", type=str, help="GTF annotation file", required=True)
-# mandatory_group.add_argument("--output_folder", type=str, help="Directory to save results", required=True)
-
-# # Optional arguments
-# optional_group = parser.add_argument_group("Optional arguments")
-# optional_group.add_argument("--alpha_expression", type=float, default=0.05, help="Significance threshold for expression")
-# optional_group.add_argument("--alpha_modification", type=float, default=0.05, help="Significance threshold for modification")
-# optional_group.add_argument("--chrom", type=str, default="", help="Chromosome to restrict analysis (default: all)")
