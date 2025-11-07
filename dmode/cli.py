@@ -967,7 +967,7 @@ def differential_transcript_expression_analysis(args):
 
 
 
-def basic_statistics(args):
+def gene_basic_statistics(args):
     """
     Compute and visualize fundamental statistics of gene-level RNA modification data.
 
@@ -1090,6 +1090,135 @@ def basic_statistics(args):
             metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
         
         
+
+def transcript_basic_statistics(args):
+    """
+    Compute and visualize fundamental statistics of transcript-level RNA modification data.
+
+    This function performs exploratory and descriptive analyses on differential transcript
+    modification data processed through the `DmodE` pipeline. It identifies all modification
+    types present across samples and generates multiple statistical and visualization
+    outputs, including PCA, UMAP, barplots, and violin plots for each detected modification
+    type. Optionally, it compares modification sites with external databases and computes
+    metagene coverage profiles.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command-line arguments or equivalent namespace containing:
+
+        metadata : str
+            Path to a tab-separated metadata file describing sample-to-condition mappings.
+        data_files : list of str
+            List of input data files containing per-transcript or site-level modification frequencies.
+            Used when `metadata` is not provided.
+        conditions : list of str
+            Condition labels corresponding to the data files.
+        samplenames : list of str
+            Sample names corresponding to the input data files.
+        reference_levels : list of str
+            Reference condition(s) used for comparison in preprocessing.
+        minimum_coverage : int
+            Minimum read coverage threshold for including modification sites.
+        minimum_mod_frequency : float
+            Minimum modification frequency threshold for site inclusion.
+        output_folder : str
+            Directory where all plots and result files will be saved.
+        pvalue_correction : str
+            Multiple testing correction method used in the preprocessing step.
+        rmbase_database_file : list of str
+            Optional list of database file paths for known RNA modification sites.
+            Each entry should follow the format `"ModType:/path/to/database.txt"`.
+        gtf_file : str
+            Path to a GTF annotation file for mapping transcripts and features.
+
+    Returns
+    -------
+    None
+        The function saves all generated plots and results to the specified `output_folder`.
+        No Python objects are returned.
+
+    Workflow
+    --------
+    1. Preprocess modification data using `diff_transcript_mod_fundamental_analysis`.
+    2. Identify all unique modification types present across conditions and samples.
+    3. For each detected modification type:
+       - Generate PCA and UMAP plots for sample clustering.
+       - Generate barplots and violin plots summarizing modification site distributions.
+       - Visualize genomic modification distributions across conditions.
+       - If RMBBase database paths are provided, compute overlaps between detected
+         modifications and known modification sites via `barplot_intersections_database`.
+    4. Compute metagene body coverage plots to visualize modification enrichment along transcripts.
+
+    Raises
+    ------
+    ValueError
+        If neither a metadata file nor explicit data file and condition lists are provided.
+
+    Notes
+    -----
+    - The function dynamically detects all modification types (e.g., m6A, m5C, ψU) present
+      in the dataset from the `modified base code` column.
+    - RMBBase database comparisons require specifying recognized modification type labels
+      (e.g., `"m6A"`, `"m5C"`, `"Um"`) mapped to internal base codes.
+    - The metagene coverage analysis uses normalization by maximum signal (`normalization="max"`)
+      and defaults to a minimum coverage filter of 3.
+
+    See Also
+    --------
+    diff_transcript_mod_fundamental_analysis : Preprocess transcript-level modification data.
+    generate_PCA_Plot : Principal Component Analysis visualization.
+    generate_UMAP_plot : UMAP dimensionality reduction visualization.
+    generate_modsite_barplot : Distribution summary of modification sites.
+    generate_modification_distribution_plot : Genome-wide distribution of modification frequencies.
+    generate_modification_violin_plot : Violin plots showing modification frequency variation.
+    barplot_intersections_database : Comparison of detected sites with known modification databases.
+    metagene_body_coverage : Compute modification coverage profiles along annotated transcripts.
+    """
+    DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+    ### determine modification types to analyze based on user input or auto-detect
+    possible_modifications = get_modification_codes(args.modification, DmodE_object)
+    for possible_mod_code in possible_modifications:
+        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
+        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
+        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        
+        if args.rmbase_database_file != "":
+            rmbase_database = {}
+            for database_file in args.rmbase_database_file:
+                database_split = database_file.split(":")
+                modification_of_split = BASE_MODIFICATION_TYPE_DICT[database_split[0]]
+                database_path_split = database_split[1]
+                rmbase_database[modification_of_split] = database_path_split
+            print(rmbase_database)
+            barplot_intersections_database(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
+    
+
+def metagene_plot(args):
+    print("### Run Metagene Plot ###")
+    DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    possible_modifications = get_modification_codes(args.modification, DmodE_object)
+    gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
+    for possible_mod_code in np.unique(possible_modifications):
+        if args.metadata != "":
+            data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
+            conditions = list(
+                pd.read_csv(args.metadata, sep="\t", header=0)["Condition"]
+            )
+            conditions = [str(i) for i in conditions]
+            samplenames = list(
+                pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
+            )
+            samplenames = [str(i) for i in samplenames]
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            
+        else:
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+
+
 
 
 def initialize_gene_expression_and_modification_analysis(args):
@@ -1843,9 +1972,9 @@ def main():
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     
-    ## Basic statistics of modification data ##
-    basic_statistics_parser = subparsers.add_parser("basic_statistics",
-                                                    help="Compute basic statistics of samples",
+    ## Basic statistics of modification data (Gene level) ##
+    gene_basic_statistics_parser = subparsers.add_parser("gene_basic_statistics",
+                                                    help="Compute basic statistics of samples at gene level",
                                                     description="""
                                                     Compute and visualize fundamental statistics of gene-level RNA modifications.
 
@@ -1862,9 +1991,9 @@ def main():
                                                 )
     
     # Required arguments
-    required_basic_stats = basic_statistics_parser.add_argument_group('required arguments')
+    required_gene_basic_stats = gene_basic_statistics_parser.add_argument_group('required arguments')
     # Input: require either a metadata file OR a list of data files
-    input_group = required_basic_stats.add_mutually_exclusive_group(required=True)
+    input_group = required_gene_basic_stats.add_mutually_exclusive_group(required=True)
     input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
@@ -1875,67 +2004,245 @@ def main():
         help="Provide every single data file separately here (requires --conditions and --samplenames).",
         default=[]
     )
-    required_basic_stats.add_argument(
+    required_gene_basic_stats.add_argument(
         "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
         help="Define which of the provided conditions should be used as a ctrl sample.",
         required=True
     )
-    required_basic_stats.add_argument(
+    required_gene_basic_stats.add_argument(
         "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
-    required_basic_stats.add_argument(
+    required_gene_basic_stats.add_argument(
         "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
         required=True
     )
     
     # Optional arguments
-    optional_basic_stats = basic_statistics_parser.add_argument_group('optional arguments')
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats = gene_basic_statistics_parser.add_argument_group('optional arguments')
+    optional_gene_basic_stats.add_argument(
         "--conditions","-c",dest="conditions",nargs="+",type=str,
         help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--samplenames","-s",dest="samplenames",nargs="+",type=str,
         help="Sample names corresponding to the provided --data-files (required when using --data-files).",
         default=[]
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
         default=0.01
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--coverage_filter","-f",dest="minimum_coverage",type=int,
         help="Define a minimum coverage",
         default=20
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
         help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
         default=""
     )
-    optional_basic_stats.add_argument(
+    optional_gene_basic_stats.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
     )
-    basic_statistics_parser.set_defaults(func=basic_statistics)
+    gene_basic_statistics_parser.set_defaults(func=gene_basic_statistics)
+
+
+
+    ## Metagene Plot on Gene level##
+    metagene_plot_parser = subparsers.add_parser("metagene_plot",
+                                                    help="Generate Metagene Plot on Gene level",
+                                                    description="""
+                                                    Compute and visualize a Metagene Plot of gene-level RNA modifications.
+
+                                                    This function generates a Metagene Plot on Genebased Modkit bedfiles, a gtf
+                                                    file is required to run this analysis.
+
+                                                    Input can be provided via metadata files or direct file lists. Results are
+                                                    saved to the specified output folder.
+                                                    """,
+                                                    formatter_class=argparse.RawTextHelpFormatter
+                                                )
+    
+    # Required arguments
+    required_metagene_plot = metagene_plot_parser.add_argument_group('required arguments')
+    # Input: require either a metadata file OR a list of data files
+    input_group = required_metagene_plot.add_mutually_exclusive_group(required=True)
+    input_group.add_argument(
+        "--metadata","-m",dest="metadata",type= str,
+        help="Path to metadatafile carrying the columns File and Condition",
+        default=""
+    )
+    input_group.add_argument(
+        "--data-files","-d",dest="data_files",nargs="+",type=str,
+        help="Provide every single data file separately here (requires --conditions and --samplenames).",
+        default=[]
+    )
+    required_metagene_plot.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_metagene_plot.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_metagene_plot.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_metagene_plot = metagene_plot_parser.add_argument_group('optional arguments')
+    optional_metagene_plot.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_metagene_plot.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_metagene_plot.add_argument(
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
+        default=0.01
+    )
+    optional_metagene_plot.add_argument(
+        "--chromosome","-x",dest="chrom",type=str,
+        help="Provide a chromosome of interest occuring in your dataset.",
+        default=""
+    )
+    optional_metagene_plot.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    optional_metagene_plot.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    optional_metagene_plot.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
+    )
+    optional_metagene_plot.add_argument(
+        "--metagene_min_coverage", dest="metagene_min_coverage",nargs="+",type=str, 
+        help="Minimum coverage per site to be included in metagene plot generation",
+        default=3
+    )
+    optional_metagene_plot.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
+    ) 
+    optional_metagene_plot.set_defaults(func=metagene_plot)
+
+
+
+
+
+    ### Argument parser for basic statistics at transcript level ###
+    transcript_basic_statistics_parser = subparsers.add_parser(
+        "transcript_basic_statistics",
+        help="Perform fundamental analysis on transcript level to get an overview of your data."
+    )
+    
+    # Required arguments - mutually exclusive metadata or data-files
+    required_transcript_basic_stats = transcript_basic_statistics_parser.add_argument_group('required arguments')
+    metadata_or_datafiles_transcript_stats = required_transcript_basic_stats.add_mutually_exclusive_group(required=True)
+    metadata_or_datafiles_transcript_stats.add_argument(
+        "--metadata", "-m", dest="metadata", type=str,
+        help="Path to metadata file (mutually exclusive with --data-files).",
+        default=""
+    )
+    metadata_or_datafiles_transcript_stats.add_argument(
+        "--data-files", "-d", dest="datafiles", nargs="+", type=str,
+        help="Provide every single data file separately here (requires --conditions and --samplenames).",
+        default=[]
+    )
+    required_transcript_basic_stats.add_argument(
+        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
+        help="Define which of the provided conditions should be used as a ctrl sample.",
+        required=True
+    )
+    required_transcript_basic_stats.add_argument(
+        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        required=True
+    )
+    required_transcript_basic_stats.add_argument(
+        "--output_folder", "-o", dest="output_folder",type=str,help="Path to output folder",
+        required=True
+    )
+    
+    # Optional arguments
+    optional_transcript_basic_stats = transcript_basic_statistics_parser.add_argument_group('optional arguments')
+    optional_transcript_basic_stats.add_argument(
+        "--conditions","-c",dest="conditions",nargs="+",type=str,
+        help="Condition labels corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--samplenames","-s",dest="samplenames",nargs="+",type=str,
+        help="Sample names corresponding to the provided --data-files (required when using --data-files).",
+        default=[]
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
+        default=0.01
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--chromosome","-x",dest="chrom",type=str,
+        help="Provide a chromosome of interest occuring in your dataset.",
+        default=""
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
+        help="Path to RMBase database file in bed format to compare your modification sites to known modification sites.",
+        default=""
+    )
+    optional_transcript_basic_stats.add_argument(
+        "--modification", dest="modification", nargs="+", type=str,
+        help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
+        default=None
+    )
+    transcript_basic_statistics_parser.set_defaults(func=transcript_basic_statistics)
 
     #### Parser for differential genome based modification analysis between conditions ####
     diff_gene_mod_cond_comparison_parser = subparsers.add_parser("diff_gene_modification", 
