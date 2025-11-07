@@ -322,6 +322,10 @@ def differential_gene_modification_condition_comparison(args):
     diff_gene_mod_cond_extract_significant_positions : Extraction of significant loci.
     diff_gene_mod_cond_extract_significant_genes : Gene annotation for significant sites.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_gene_modification")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     
     
@@ -575,6 +579,10 @@ def differential_transcript_modification_condition_comparison(args):
     diff_transcript_mod_cond_extract_significant_positions : Extraction of significant loci.
     diff_transcript_mod_cond_extract_significant_transcripts : Transcript annotation of significant sites.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_transcript_modification")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     
     print("### Generate volcano plots ###")
@@ -786,6 +794,10 @@ def differential_gene_expression_analysis(args):
     diff_exp_heatmap_all_conditions : Generates global expression heatmaps.
     diff_exp_sample_to_sample_plot : Visualizes sample correlations based on expression data.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_gene_expression")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
     conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
     for reference in np.unique(args.reference_levels):
@@ -951,6 +963,10 @@ def differential_transcript_expression_analysis(args):
     diff_exp_heatmap_all_conditions : Global heatmap across all experimental conditions.
     diff_exp_sample_to_sample_plot : Sample correlation heatmap for quality control.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_transcript_expression")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(Dmode_object.diff_transcript_exp_conditions):
@@ -1051,6 +1067,10 @@ def gene_basic_statistics(args):
     barplot_intersections_database : Comparison of detected sites with known modification databases.
     metagene_body_coverage : Compute modification coverage profiles along annotated genes.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "gene_basic_statistics")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
@@ -1153,6 +1173,10 @@ def transcript_basic_statistics(args):
     generate_modification_violin_plot : Violin plots showing modification frequency variation.
     barplot_intersections_database : Comparison of detected sites with known modification databases.
     """
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "transcript_basic_statistics")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
@@ -1167,6 +1191,10 @@ def transcript_basic_statistics(args):
 
 def metagene_plot(args):
     print("### Run Metagene Plot ###")
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "metagene_plot")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
@@ -1445,6 +1473,10 @@ def gene_expression_and_modification_analysis(args):
     gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
     """
     print("### Combined differential expression and modification analysis between conditions ###")
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_gene_expression_and_modification")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
     
     print("### Generate volcano plots ###")
@@ -1827,6 +1859,10 @@ def transcript_expression_and_modification_analysis(args):
     gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
     """
     print("### Combined differential transcript expression and modification analysis between conditions ###")
+    # Create function-specific output folder
+    args.output_folder = os.path.join(args.output_folder, "diff_transcript_expression_and_modification")
+    os.makedirs(args.output_folder, exist_ok=True)
+    
     DmodE_object, counts_df, condition_dict = initialize_transcript_expression_and_modification_analysis(args)
     
     print("### Generate volcano plots ###")
