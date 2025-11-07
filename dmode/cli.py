@@ -1131,8 +1131,6 @@ def transcript_basic_statistics(args):
        - Visualize genomic modification distributions across conditions.
        - If RMBBase database paths are provided, compute overlaps between detected
          modifications and known modification sites via `barplot_intersections_database`.
-    4. Compute metagene body coverage plots to visualize modification enrichment along transcripts.
-
     Raises
     ------
     ValueError
@@ -1144,8 +1142,6 @@ def transcript_basic_statistics(args):
       in the dataset from the `modified base code` column.
     - RMBBase database comparisons require specifying recognized modification type labels
       (e.g., `"m6A"`, `"m5C"`, `"Um"`) mapped to internal base codes.
-    - The metagene coverage analysis uses normalization by maximum signal (`normalization="max"`)
-      and defaults to a minimum coverage filter of 3.
 
     See Also
     --------
@@ -1156,7 +1152,6 @@ def transcript_basic_statistics(args):
     generate_modification_distribution_plot : Genome-wide distribution of modification frequencies.
     generate_modification_violin_plot : Violin plots showing modification frequency variation.
     barplot_intersections_database : Comparison of detected sites with known modification databases.
-    metagene_body_coverage : Compute modification coverage profiles along annotated transcripts.
     """
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     ### determine modification types to analyze based on user input or auto-detect
