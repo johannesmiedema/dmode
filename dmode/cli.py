@@ -1071,23 +1071,6 @@ def gene_basic_statistics(args):
                 rmbase_database[modification_of_split] = database_path_split
             print(rmbase_database)
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
-    
-    gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
-    for possible_mod_code in np.unique(possible_modifications):
-        if args.metadata != "":
-            data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
-            conditions = list(
-                pd.read_csv(args.metadata, sep="\t", header=0)["Condition"]
-            )
-            conditions = [str(i) for i in conditions]
-            samplenames = list(
-                pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
-            )
-            samplenames = [str(i) for i in samplenames]
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
-            
-        else:
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=3, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
         
         
 
