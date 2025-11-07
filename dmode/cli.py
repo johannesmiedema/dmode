@@ -1055,12 +1055,12 @@ def gene_basic_statistics(args):
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
-        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
-        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
+        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         
         if args.rmbase_database_file != "":
             rmbase_database = {}
@@ -1157,22 +1157,12 @@ def transcript_basic_statistics(args):
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
-        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False)
-        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder)
-        
-        if args.rmbase_database_file != "":
-            rmbase_database = {}
-            for database_file in args.rmbase_database_file:
-                database_split = database_file.split(":")
-                modification_of_split = BASE_MODIFICATION_TYPE_DICT[database_split[0]]
-                database_path_split = database_split[1]
-                rmbase_database[modification_of_split] = database_path_split
-            print(rmbase_database)
-            barplot_intersections_database(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
+        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
 
 def metagene_plot(args):

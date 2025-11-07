@@ -29,7 +29,8 @@ def generate_UMAP_plot(
     processed_dataframes: dict,
     modification_code: str,
     annotate_samples: bool,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     """
     Generate a UMAP plot from processed sample dataframes for a specific modification code.
@@ -88,8 +89,12 @@ def generate_UMAP_plot(
     embedding_df = pd.DataFrame(embedding, columns=["UMAP1", "UMAP2"])
     umap_df = pd.concat([embedding_df, Y], axis=1)
 
-    # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "statistics")
+    # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
+
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -142,7 +147,8 @@ def generate_PCA_Plot(
     processed_dataframes: dict,
     modification_code: str,
     annotate_samples: bool,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     """
     Generate a PCA plot from processed sample dataframes for a specific modification code.
@@ -200,8 +206,11 @@ def generate_PCA_Plot(
     components_df = pd.DataFrame(components, columns=["PC1", "PC2"])
     pca_df = pd.concat([components_df, Y], axis=1)
 
-    # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "statistics")
+        # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -253,7 +262,8 @@ def generate_PCA_Plot(
 def generate_modsite_barplot(
     processed_dataframes: dict,
     modification_code: str,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     base_modification_type_dict={
             "a":"m6A",
@@ -285,7 +295,12 @@ def generate_modsite_barplot(
     modsite_df = pd.DataFrame(list(modsite_counts.items()), columns=["Sample", "Num_Modification_Sites"])
     modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)   
     # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "statistics")
+    # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
+
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -326,7 +341,8 @@ def generate_modsite_barplot(
 def generate_modification_distribution_plot(
     processed_dataframes: dict,
     modification_code: str,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     base_modification_type_dict={
             "a":"m6A",
@@ -354,7 +370,12 @@ def generate_modification_distribution_plot(
             sample_dict[sample] = sample_df_formatted
 
     # Overlay densities for all samples, no histogram
-    stats_folder = os.path.join(output_folder, "statistics")
+    # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
+
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -399,7 +420,8 @@ def generate_modification_distribution_plot(
 def generate_modification_violin_plot(
     processed_dataframes: dict,
     modification_code: str,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     """
     Generate a violin plot of modification levels for each condition.
@@ -435,7 +457,11 @@ def generate_modification_violin_plot(
             violin_data.append({"Sample": sample, "Condition": condition, "Modification Level": value})
     violin_df = pd.DataFrame(violin_data)
 
-    stats_folder = os.path.join(output_folder, "statistics")
+    # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -482,7 +508,8 @@ def generate_modification_violin_plot(
 def generate_sample_to_sample_correlation_plot(
     processed_dataframes: dict,
     modification_code: str,
-    output_folder: str
+    output_folder: str,
+    operational_level: str
 ):
     """
     Generate a sample-to-sample correlation heatmap for modification ratios.
@@ -544,7 +571,11 @@ def generate_sample_to_sample_correlation_plot(
     correlation_matrix = merged_df.corr()
     
     # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "statistics")
+        # Ensure subfolder for this modification exists in 'statistics_operational_level'
+    if operational_level == "gene":
+        stats_folder = os.path.join(output_folder, "statistics_gene")
+    elif operational_level == "transcript":
+        stats_folder = os.path.join(output_folder, "statistics_transcript")
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
