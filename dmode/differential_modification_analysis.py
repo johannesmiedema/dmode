@@ -1034,7 +1034,6 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     # Optional: add legend only for the first subplot
     ax.legend(fontsize=6)
 
-    plt.tight_layout()
     return fig
 
 
