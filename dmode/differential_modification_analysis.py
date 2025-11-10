@@ -232,7 +232,18 @@ def fisher_exact_test(
         f"mod_freq_{cond_level}": (table[0, 0] / table[0, :].sum()) * 100,
     }
 
-def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=False):
+
+def QValuesfun(pvals, pi0):
+            number_of_pvalues_ = len(pvals)
+            sorted_idx = np.argsort(pvals)
+            sorted_pvals = pvals[sorted_idx]
+            qvals = pi0 * sorted_pvals * number_of_pvalues_ / np.arange(1, number_of_pvalues_ + 1)
+            qvals = np.minimum.accumulate(qvals[::-1])[::-1]
+            qvals_out = np.empty_like(qvals)
+            qvals_out[sorted_idx] = qvals
+            return qvals_out
+
+def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=True,output_folder=""):
     """
     Perform SLIM (Significance Level-based Iterative Method) multiple testing correction.
     
@@ -326,17 +337,8 @@ def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=Fal
 
         # compute q-values
         # simple BH-like q-value approximation
-        def QValuesfun(pvals, pi0):
-            number_of_pvalues_ = len(pvals)
-            sorted_idx = np.argsort(pvals)
-            sorted_pvals = pvals[sorted_idx]
-            qvals = pi0 * sorted_pvals * number_of_pvalues_ / np.arange(1, number_of_pvalues_ + 1)
-            qvals = np.minimum.accumulate(qvals[::-1])[::-1]
-            qvals_out = np.empty_like(qvals)
-            qvals_out[sorted_idx] = qvals
-            return qvals_out
-
         qvalues_combLR = QValuesfun(raw_pvalues, pi0_est)
+        #print(qvalues_combLR)
         selected = np.where(qvalues_combLR < maxFDR)[0]
         n_com.append(selected)
         Num_mtx.append(len(selected))
@@ -374,17 +376,22 @@ def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=Fal
         plt.title("Relationship of p- and q-value")
         plt.legend()
 
-        plt.show()
+        #plt.show()
+        os.makedirs(output_folder, exist_ok=True)
+        plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.png")
+        plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.svg")
 
-    m = len(raw_pvalues)
-    sorted_idx = np.argsort(raw_pvalues)
-    sorted_pvals = raw_pvalues[sorted_idx]
+    #m = len(raw_pvalues)
+    #sorted_idx = np.argsort(raw_pvalues)
+    #sorted_pvals = raw_pvalues[sorted_idx]
 
-    qvals = pi0_Est * sorted_pvals * m / np.arange(1, m + 1)
-    qvals = np.minimum.accumulate(qvals[::-1])[::-1]  # ensure monotonicity
+    #qvals = pi0_Est * sorted_pvals * m / np.arange(1, m + 1)
+    #qvals = np.minimum.accumulate(qvals[::-1])[::-1]  # ensure monotonicity
+    qvals = QValuesfun(raw_pvalues, pi0_Est)
+    padj = qvals
 
-    padj = np.empty_like(qvals)
-    padj[sorted_idx] = qvals
+    #padj = np.empty_like(qvals)
+    #padj[sorted_idx] = qvals
     return padj
 
 def benjamini_hochberg(dmode_obj, pvals):
@@ -636,7 +643,7 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
-            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"])
+            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"],output_folder=output_folder)
         if correction_method == "bh":
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
@@ -1202,7 +1209,7 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
-            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"])
+            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"],output_folder=output_folder)
         if correction_method == "bh":
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
