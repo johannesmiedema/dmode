@@ -2206,7 +2206,7 @@ def main():
         required=True
     )
     required_gene_basic_stats.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_gene_basic_stats.add_argument(
@@ -2299,7 +2299,7 @@ def main():
         required=True
     )
     required_metagene_plot.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_metagene_plot.add_argument(
@@ -2384,7 +2384,7 @@ def main():
         required=True
     )
     required_transcript_basic_stats.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_transcript_basic_stats.add_argument(
@@ -2477,7 +2477,7 @@ def main():
         required=True
     )
     required_gene_mod.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_gene_mod.add_argument(
@@ -2566,7 +2566,7 @@ def main():
         required=True
     )
     required_transcript_mod.add_argument(
-        "--gtf_file", "-g", dest="gtf_file", type=str,
+        "--gtf-file", "-g", dest="gtf_file", type=str,
         help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
@@ -2727,7 +2727,7 @@ def main():
         required=True
     )
     required_transcript_exp.add_argument(
-        "--gtf_file", "-g", dest="gtf_file", type=str,
+        "--gtf-file", "-g", dest="gtf_file", type=str,
         help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
@@ -2802,7 +2802,7 @@ def main():
         required=True
     )
     required_gene_expr_mod.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_gene_expr_mod.add_argument(
@@ -2904,7 +2904,7 @@ def main():
         required=True
     )
     required_transcript_expr_mod.add_argument(
-        "--gtf_file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
+        "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
     required_transcript_expr_mod.add_argument(
