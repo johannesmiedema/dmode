@@ -1162,27 +1162,39 @@ def gene_basic_statistics(args):
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
-    
-    
-    ### determine modification types to analyze based on user input or auto-detect
+
     logger.info("Calculate basic statistics")
+    
+    # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
+    at_least_2_per_con = True
+    for condition in DmodE_object.diff_gene_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.diff_gene_mod_dataframe_condition_dict[condition].values()) == 1:
+            at_least_2_per_con = False    
+            logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
+            break
+
+    ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        logger.info("PCA")
-        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
-        logger.info("UMAP")
-        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
-        logger.info("Barplot modification sites")
+        moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
+        mod = moddict_formatted[possible_mod_code]
+        #Only create UMAP and PCA if there are at least 2 samples per condition
+        if at_least_2_per_con:
+            logger.info(f"PCA for {mod}")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+            logger.info(f"UMAP for {mod}")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        logger.info(f"Barplot modification sites for {mod}")
         generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
-        logger.info("Plot modification probablity distribution")
+        logger.info(f"Plot modification probablity distribution for {mod}")
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
-        logger.info("Violin plot modification probability distribution")
+        logger.info(f"Violin plot modification probability distribution {mod}")
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
-        logger.info("Sample to sample plot of modification sites")
+        logger.info(f"Sample to sample plot of modification sites for {mod}")
         generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         
         if args.rmbase_database_file != "":
-            logger.info("Generate intersection plots of modification sites with RMBase data")
+            logger.info(f"Generate intersection plots of modification sites with RMBase data for {mod}")
             rmbase_database = {}
             for database_file in args.rmbase_database_file:
                 database_split = database_file.split(":")
@@ -2132,7 +2144,7 @@ def transcript_expression_and_modification_analysis(args):
                 pass
         # Generate HTML report
     _generate_report_if_possible(args.output_folder)
-    
+
 
 def main():
     parser = argparse.ArgumentParser(
