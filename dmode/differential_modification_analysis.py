@@ -864,7 +864,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
 
     num_rows, num_cols = math.ceil(number_of_subplots // 4) , 4
     
-    fig, axes = plt.subplots(num_rows, num_cols, figsize=(6*num_cols, 6*num_rows))
+    fig, axes = plt.subplots(num_rows, num_cols, figsize=(4*num_cols, 4*num_rows))
     axes = axes.flatten()  # To easily index subplots in a 1D loop
 
     for i in range(number_of_chromosomes):
@@ -1034,7 +1034,6 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     # Optional: add legend only for the first subplot
     ax.legend(fontsize=6)
 
-    plt.tight_layout()
     return fig
 
 

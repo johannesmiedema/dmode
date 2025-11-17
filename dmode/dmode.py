@@ -57,7 +57,8 @@ class DmodE:
         samplenames: list = None,
         reference_levels: list = None,
         coverage_filter:int = 20, 
-        mod_freq_filter:float = 10) -> dict:
+        mod_freq_filter:float = 10,
+        ) -> dict:
         """
         Load and preprocess modification data files with filtering criteria.
         
@@ -116,11 +117,6 @@ class DmodE:
             )
             self.diff_gene_mod_samplenames = [str(i) for i in self.diff_gene_mod_samplenames]
             
-            
-        for data_file, condition, sample in zip(self.diff_gene_mod_data_files,self.diff_gene_mod_conditions, self.diff_gene_mod_samplenames):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
-
-
         self.diff_gene_mod_reference_levels = reference_levels
         self.diff_gene_mod_comparisons = []
         for ref_level in self.diff_gene_mod_reference_levels:
@@ -257,10 +253,6 @@ class DmodE:
                 pd.read_csv(metadata, sep="\t", header=0)["Sample"]
             )
             self.diff_transcript_mod_samplenames = [str(i) for i in self.diff_transcript_mod_samplenames]
-            
-        for data_file,condition,sample in zip(self.diff_transcript_mod_data_files,self.diff_transcript_mod_conditions,self.diff_transcript_mod_samplenames):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
-
 
         self.diff_transcript_mod_reference_levels = reference_levels
         self.diff_transcript_mod_comparisons = []
@@ -356,12 +348,6 @@ class DmodE:
             )
             self.diff_gene_exp_samplenames = [str(i) for i in self.diff_gene_exp_samplenames]
 
-            print(self.diff_gene_exp_data_files)
-            print(self.diff_gene_exp_conditions)
-            print(self.diff_gene_exp_samplenames)
-            
-        for data_file,condition,sample in zip(self.diff_gene_exp_data_files,self.diff_gene_exp_conditions,self.diff_gene_exp_samplenames):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
             
         self.diff_gene_exp_reference_levels = reference_levels
         self.diff_gene_exp_comparisons = []
@@ -401,9 +387,6 @@ class DmodE:
             )
             self.diff_transcript_exp_samplenames = [str(i) for i in self.diff_transcript_exp_samplenames]
             
-        for data_file,condition,sample in zip(self.diff_transcript_exp_data_files,self.diff_transcript_exp_conditions, self.diff_transcript_exp_samplenames):
-            print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
-
 
         self.diff_transcript_exp_reference_levels = reference_levels
         self.diff_transcript_exp_comparisons = []

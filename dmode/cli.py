@@ -1,3 +1,5 @@
+import logging
+import sys
 from dmode import (
     np,
     pd,
@@ -53,8 +55,15 @@ from dmode import (
     prepare_gene_body_coverage,
     metagene_body_coverage
 )
-import logging
-logging.getLogger().setLevel(logging.ERROR)
+
+### Initialize logger
+logger = logging.getLogger(__name__)
+stream = logging.StreamHandler(sys.stdout)
+formatter = logging.Formatter(
+    "%(levelname)s - %(asctime)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+)
+stream.setFormatter(formatter)
+
 
 # Global dictionary mapping modification type names to their base codes
 BASE_MODIFICATION_TYPE_DICT = {
@@ -112,7 +121,7 @@ def get_modification_codes(modification_types, dmode_object):
             if mod_type in BASE_MODIFICATION_TYPE_DICT:
                 modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
             else:
-                print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
         return modification_codes
     else:
         # Auto-detect modification types from data
@@ -226,14 +235,20 @@ def diff_gene_mod_fundamental_analysis(args):
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-          # Filter data by specified modification types if provided
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        
+
+
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
         
@@ -243,20 +258,25 @@ def diff_gene_mod_fundamental_analysis(args):
         DmodE_object = DmodE()
         DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-          # Filter data by specified modification types if provided
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
         diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     else:
+        logger.error("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
 
@@ -342,15 +362,16 @@ def differential_gene_modification_condition_comparison(args):
     diff_gene_mod_cond_extract_significant_genes : Gene annotation for significant sites.
     """
     # Create function-specific output folder
+    logger.info("Preprocessing for differential gene modification analysis")
     args.output_folder = os.path.join(args.output_folder, "diff_gene_modification")
     os.makedirs(args.output_folder, exist_ok=True)
-    
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     
-    
-    print("### Generate volcano plots ###")
+
+    logger.info("Generate volcano plots")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
+            logger.info("Volcano plots")
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
                 "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
             )
@@ -367,7 +388,7 @@ def differential_gene_modification_condition_comparison(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
                 fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -379,7 +400,7 @@ def differential_gene_modification_condition_comparison(args):
                 fig1.savefig(
                     f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
                 )
-    print("### Collect significant differentially modified positions ###")
+    logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
@@ -401,9 +422,8 @@ def differential_gene_modification_condition_comparison(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    print("### Associate gene ids to significant differentially modified positions ###")
-    print("DEBUG")
-    print(args.gtf_file)
+    logger.info("Associate gene ids to significant differentially modified positions")
+    logger.info(f"Chosen GTF filepath: {args.gtf_file}")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -421,6 +441,7 @@ def differential_gene_modification_condition_comparison(args):
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
+    logger.info("Done")
 
 
 
@@ -480,10 +501,15 @@ def diff_transcript_mod_fundamental_analysis(args):
     - This function only performs the core extraction and statistical testing;
       visualization and downstream annotation steps should be handled separately.
     """
-    print("### Extract differential modification sites ###")
+    
     if args.metadata != "":
         DmodE_object = DmodE()
         DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+
+
+        logger.info("Metadata\n")
+        for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
+            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
 
           # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
@@ -492,16 +518,22 @@ def diff_transcript_mod_fundamental_analysis(args):
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
+    
     elif args.data_files != [] and args.conditions != []:
         DmodE_object = DmodE()
         DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
+        logger.info("Metadata\n")
+        for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
+            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+    
+    
           # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
@@ -509,7 +541,7 @@ def diff_transcript_mod_fundamental_analysis(args):
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
@@ -602,12 +634,13 @@ def differential_transcript_modification_condition_comparison(args):
     diff_transcript_mod_cond_extract_significant_transcripts : Transcript annotation of significant sites.
     """
     # Create function-specific output folder
+    logger.info("Preprocessing for differential transcript modification analysis")
     args.output_folder = os.path.join(args.output_folder, "diff_transcript_modification")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     
-    print("### Generate volcano plots ###")
+    logger.info("Generate volcano plots")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
@@ -619,7 +652,7 @@ def differential_transcript_modification_condition_comparison(args):
                 fig1.savefig(
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
-    print("### Collect significant differentially modified positions ###")
+    logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
@@ -641,7 +674,8 @@ def differential_transcript_modification_condition_comparison(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    print("### Associate gene ids to significant differentially modified positions ###")
+    logger.info("Associate gene ids to significant differentially modified positions")
+    logger.info(f"Chosen GTF filepath: {args.gtf_file}")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -659,6 +693,7 @@ def differential_transcript_modification_condition_comparison(args):
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
+    logger.info("Done")
 
 
 
@@ -729,6 +764,11 @@ def initialize_gene_expression_analysis(args):
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
     else:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    
+    logger.info("Metadata")
+    for data_file,condition,sample in zip(DmodE_object.diff_gene_exp_data_files,DmodE_object.diff_gene_exp_conditions,DmodE_object.diff_gene_exp_samplenames):
+        print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
+        
     return DmodE_object, counts_df, condition_dict
 
 
@@ -819,27 +859,32 @@ def differential_gene_expression_analysis(args):
     diff_exp_heatmap_all_conditions : Generates global expression heatmaps.
     diff_exp_sample_to_sample_plot : Visualizes sample correlations based on expression data.
     """
+    logger.info("Preprocessing differential gene expression analysis")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "diff_gene_expression")
     os.makedirs(args.output_folder, exist_ok=True)
-    
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
     conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
+    
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
-                print(condition, reference)
+                logger.info(f"Comparison level: {reference} VS {condition}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
                 result_df_temp = pd.DataFrame(result_df)
+                logger.info("Volcano plot")
                 diff_exp_volcano_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                logger.info("MA plot")
                 diff_exp_ma_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                logger.info("Heatmap plots")
                 diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
+                logger.info("Sample to Sample plot")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
-
+    logger.info("Done")
 
 
 
@@ -910,6 +955,11 @@ def initialize_transcript_expression_analysis(args):
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata, reference_levels= args.reference_levels, output_folder = args.output_folder)
     else:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
+    
+    logger.info("Metadata")
+    for data_file,condition,sample in zip(DmodE_object.diff_transcript_exp_data_files,DmodE_object.diff_transcript_exp_conditions, DmodE_object.diff_transcript_exp_samplenames):
+        logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")    
+    
     return DmodE_object, counts_df, condition_dict
 
 
@@ -991,24 +1041,32 @@ def differential_transcript_expression_analysis(args):
     diff_exp_heatmap_all_conditions : Global heatmap across all experimental conditions.
     diff_exp_sample_to_sample_plot : Sample correlation heatmap for quality control.
     """
+    logger.info("Preprocessing differential trnascript expression analysis")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "diff_transcript_expression")
     os.makedirs(args.output_folder, exist_ok=True)
     
-    Dmode_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
+    DmodE_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
+    
+    
     for reference in np.unique(args.reference_levels):
-        for condition in np.unique(Dmode_object.diff_transcript_exp_conditions):
+        for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
-                print(condition, reference)
+                logger.info(f"Comparison level: {reference} VS {condition}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
+                logger.info("Volcano plot")               
                 diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                logger.info("MA plot")                
                 diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                logger.info("Heatmap plots")                
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
+                logger.info("Sample to Sample plot")                
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
+    logger.info("Done")    
 
 
 
@@ -1098,22 +1156,33 @@ def gene_basic_statistics(args):
     barplot_intersections_database : Comparison of detected sites with known modification databases.
     metagene_body_coverage : Compute modification coverage profiles along annotated genes.
     """
+    logger.info("Preprocessing basic statistics")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "gene_basic_statistics")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    
+    
     ### determine modification types to analyze based on user input or auto-detect
+    logger.info("Calculate basic statistics")
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
+        logger.info("PCA")
         generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        logger.info("UMAP")
         generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        logger.info("Barplot modification sites")
         generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        logger.info("Plot modification probablity distribution")
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        logger.info("Violin plot modification probability distribution")
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        logger.info("Sample to sample plot of modification sites")
         generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         
         if args.rmbase_database_file != "":
+            logger.info("Generate intersection plots of modification sites with RMBase data")
             rmbase_database = {}
             for database_file in args.rmbase_database_file:
                 database_split = database_file.split(":")
@@ -1212,14 +1281,22 @@ def transcript_basic_statistics(args):
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+    
+        
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
+        logger.info("PCA")
         generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+        logger.info("UMAP")
         generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+        logger.info("Barplot modification sites")
         generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        logger.info("Plot modification probablity distribution")
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        logger.info("Violin plot modification probability distribution")
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        logger.info("Sample to sample plot of modification sites")
         generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
     # Generate HTML report
@@ -1227,14 +1304,18 @@ def transcript_basic_statistics(args):
     
 
 def metagene_plot(args):
-    print("### Run Metagene Plot ###")
+    logger.info("Preprocessing Metagene analysis")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "metagene_plot")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
+        
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
+    logger.info("Preparation of gene body analysis")
     gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
+    
+    logger.info("Metagene coverage plot and stacked barplots modification quantification (5'UTR, CDS, 3'UTR)")
     for possible_mod_code in np.unique(possible_modifications):
         if args.metadata != "":
             data_files = list(pd.read_csv(args.metadata, sep="\t", header=0)["File"])
@@ -1344,8 +1425,7 @@ def initialize_gene_expression_and_modification_analysis(args):
     DmodE.diff_gene_exp_preprocess_data : Preprocessing routine for gene expression data.
     DmodE.diff_gene_mod_preprocess_data : Preprocessing routine for RNA modification data.
     diff_gene_mod_cond_extraction : Extraction of condition-specific differential modification sites.
-    """    
-    print("### Extract differential modification sites ###")
+    """  
     DmodE_object = DmodE()
     
     # Validate input: require BOTH metadata files OR BOTH data file lists with conditions/samplenames
@@ -1354,6 +1434,11 @@ def initialize_gene_expression_and_modification_analysis(args):
                       args.conditions != [] and args.samplenames != [])
     
     if not has_metadata and not has_data_files:
+        logger.error(
+            "Invalid input combination. You must provide EITHER:\n"
+            "  1) Both --metadata_count_file AND --metadata_modkit_bed_file, OR\n"
+            "  2) Both --data-count-files AND --data-mod-bed-files (with --conditions and --samplenames)"            
+        )
         raise ValueError(
             "Invalid input combination. You must provide EITHER:\n"
             "  1) Both --metadata_count_file AND --metadata_modkit_bed_file, OR\n"
@@ -1361,12 +1446,17 @@ def initialize_gene_expression_and_modification_analysis(args):
         )
     
     if has_metadata and has_data_files:
+        logger.error(
+            "Conflicting input: Cannot use both metadata files and explicit data file lists. "
+            "Choose one input mode."            
+        )
         raise ValueError(
             "Conflicting input: Cannot use both metadata files and explicit data file lists. "
             "Choose one input mode."
         )
     
     if has_metadata:
+        
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
@@ -1377,7 +1467,7 @@ def initialize_gene_expression_and_modification_analysis(args):
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
@@ -1401,7 +1491,12 @@ def initialize_gene_expression_and_modification_analysis(args):
 
             #Continue with differential modification analysis and extraction
             diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
-
+    logger.info("Metadata gene modification\n")
+    for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
+        logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+    logger.info("Metadata gene expression\n")
+    for data_file,condition,sample in zip(DmodE_object.diff_gene_exp_data_files,DmodE_object.diff_gene_exp_conditions,DmodE_object.diff_gene_exp_samplenames):
+        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
     return DmodE_object, counts_df, condition_dict
 
 
@@ -1511,14 +1606,15 @@ def gene_expression_and_modification_analysis(args):
     expression_modification_correlation_scatterplot : Computes and plots gene-level correlations.
     gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
     """
-    print("### Combined differential expression and modification analysis between conditions ###")
+    logger.info("Preprocessing combined differential gene expression and modification analysis between conditions")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "diff_gene_expression_and_modification")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
     
-    print("### Generate volcano plots ###")
+
+    logger.info("Volcano plot differential gene modification")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -1537,7 +1633,7 @@ def gene_expression_and_modification_analysis(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
                 fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -1549,7 +1645,7 @@ def gene_expression_and_modification_analysis(args):
                 fig1.savefig(
                     f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png",dpi=500
                 )
-    print("### Collect significant differentially modified positions ###")
+    logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
@@ -1571,7 +1667,7 @@ def gene_expression_and_modification_analysis(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    print("### Associate gene ids to significant differentially modified positions ###")
+    logger.info("Associate gene ids to significant differentially modified positions")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -1588,24 +1684,26 @@ def gene_expression_and_modification_analysis(args):
         )
     
     conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
-    print(conditions)
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
-                print(condition, reference)
+                logger.info(f"Comparison level: {reference} VS {condition}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha_expression, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
                 result_df_temp = pd.DataFrame(result_df)
-                print(result_df_temp)
+                logger.info("Volcano plot differential gene expression")
                 diff_exp_volcano_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold =args.alpha_expression, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                logger.info("MA plot differential gene expression")
                 diff_exp_ma_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
+                logger.info("Heatmap differential gene expression")
                 diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1,operational_level = "genome")
+                logger.info("Sample to sample plot differential gene expression")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
     
     comparison_dirs = [d for d in os.listdir(args.output_folder) if os.path.isdir(os.path.join(args.output_folder, d)) and '_VS_' in d]
     if not comparison_dirs:
-        print(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {args.output_folder}.")
-        print("Please run differential gene expression and modification analysis first!")
+        logger.error(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {args.output_folder}.")
+        logger.error("Please run differential gene expression and modification analysis first!")
         return
     comparison_data = {}
     for comp_dir in comparison_dirs:
@@ -1616,35 +1714,40 @@ def gene_expression_and_modification_analysis(args):
         mod_df = None
         exp_df = None
         if not os.path.exists(mod_file):
-            print(f"[ERROR] No Modification Analysis file found in {comp_dir}")
+            logger.error(f"[ERROR] No Modification Analysis file found in {comp_dir}")
         else:
             mod_df = pd.read_csv(mod_file, sep='\t')
         if not os.path.exists(exp_file):
-            print(f"[ERROR] No differential Gene Expression file found in {comp_dir}")
+            logger.error(f"[ERROR] No differential Gene Expression file found in {comp_dir}")
         else:
             exp_df = pd.read_csv(exp_file, sep='\t')
         if not os.path.exists(annotation_file):
-            print(f"[ERROR] No annotatet modification sites file found in {comp_dir}")
+            logger.error(f"[ERROR] No annotatet modification sites file found in {comp_dir}")
         else:
             annotation_df = pd.read_csv(annotation_file, sep='\t')    
         comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
         if mod_df is not None and exp_df is not None:
-            print(f"Loaded: {comp_dir}")
+            logger.info(f"Eruption plot")
             gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="genome")
             try:
+                logger.info("Eruption plot with expression/modification correlations")
                 expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="genome")
             except ValueError:
-                print("Regression scatterplot could not be calculated from the data.")
+                logger.error("Regression scatterplot could not be calculated from the data.")
                 pass
             try:
+                logger.info("Top 50 genes with most number of dignificant differential modification sites")
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="genome")
             except ValueError:
-                print("Top 50 genes plot could not be calculated from the data.")
+                logger.error("Top 50 genes plot could not be calculated from the data.")
                 pass
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
 
+    logger.info("Done")
+    
+    
 def initialize_transcript_expression_and_modification_analysis(args):
     """
     Initialize combined transcript expression and modification analysis.
@@ -1734,7 +1837,6 @@ def initialize_transcript_expression_and_modification_analysis(args):
     DmodE.diff_gene_mod_preprocess_data : Preprocessing routine for RNA modification data.
     diff_gene_mod_cond_extraction : Extraction of condition-specific differential modification sites.
     """    
-    print("### Extract differential modification sites ###")
     DmodE_object = DmodE()
     
     # Validate input: require BOTH metadata files OR BOTH data file lists with conditions/samplenames
@@ -1790,6 +1892,15 @@ def initialize_transcript_expression_and_modification_analysis(args):
 
             #Continue with differential modification analysis and extraction
             diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+
+    logger.info("Metadata for transcript modification\n")
+    for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
+        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        
+    logger.info("Metadata for transcript expression\n")
+    for data_file,condition,sample in zip(DmodE_object.diff_transcript_exp_data_files,DmodE_object.diff_transcript_exp_conditions, DmodE_object.diff_transcript_exp_samplenames):
+        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+    
 
     return DmodE_object, counts_df, condition_dict
 
@@ -1900,14 +2011,16 @@ def transcript_expression_and_modification_analysis(args):
     expression_modification_correlation_scatterplot : Computes and plots gene-level correlations.
     gene_expression_vs_modification_differcence_scatterplot : Visualizes paired expression-modification changes.
     """
-    print("### Combined differential transcript expression and modification analysis between conditions ###")
+    logger.info("Preprocessing combined differential transcript expression and modification analysis between conditions")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "diff_transcript_expression_and_modification")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object, counts_df, condition_dict = initialize_transcript_expression_and_modification_analysis(args)
     
-    print("### Generate volcano plots ###")
+    
+
+    logger.info("Volcano plot differential transcript modification")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
@@ -1919,7 +2032,7 @@ def transcript_expression_and_modification_analysis(args):
                 fig1.savefig(
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
-    print("### Collect significant differentially modified positions ###")
+    logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
@@ -1941,7 +2054,7 @@ def transcript_expression_and_modification_analysis(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    print("### Associate gene ids to significant differentially modified positions ###")
+    logger.info("Associate gene ids to significant differentially modified positions")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
@@ -1962,20 +2075,22 @@ def transcript_expression_and_modification_analysis(args):
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
-                print(condition, reference)
+                logger.info(f"Comparison level: {reference} VS {condition}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha_expression, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
+                logger.info("Volcano plot differential gene expression")
                 diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
                 diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
+                logger.info("Heatmap differential gene expression")
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1,operational_level = "transcriptome")
+                logger.info("Sample to sample plot differential gene expression")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
 
     # PROCEED WITH COUPLED MODIFICATION AND EXPRESSION ANALYSIS
-    
     comparison_dirs = [d for d in os.listdir(args.output_folder) if os.path.isdir(os.path.join(args.output_folder, d)) and '_VS_' in d]
     if not comparison_dirs:
-        print(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {args.output_folder}.")
-        print("Please run differential gene expression and modification analysis first!")
+        logger.error(f"[ERROR] No subdirectories with gene expression / modification testing from dmode found in {args.output_folder}.")
+        logger.error("Please run differential gene expression and modification analysis first!")
         return
     comparison_data = {}
     for comp_dir in comparison_dirs:
@@ -1986,33 +2101,38 @@ def transcript_expression_and_modification_analysis(args):
         mod_df = None
         exp_df = None
         if not os.path.exists(mod_file):
-            print(f"[ERROR] No Modification Analysis file found in {comp_dir}")
+            logger.error(f"[ERROR] No Modification Analysis file found in {comp_dir}")
         else:
             mod_df = pd.read_csv(mod_file, sep='\t')
         if not os.path.exists(exp_file):
-            print(f"[ERROR] No differential Transcriptome Expression file found in {comp_dir}")
+            logger.error(f"[ERROR] No differential Transcriptome Expression file found in {comp_dir}")
         else:
             exp_df = pd.read_csv(exp_file, sep='\t')
         if not os.path.exists(annotation_file):
-            print(f"[ERROR] No annotated modification sites file found in {comp_dir}")
+            logger.error(f"[ERROR] No annotated modification sites file found in {comp_dir}")
         else:
             annotation_df = pd.read_csv(annotation_file, sep='\t')    
         comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
         if mod_df is not None and exp_df is not None:
-            print(f"Loaded: {comp_dir}")
+            logger.info(f"Eruption plot")
             gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome")
             try:
+                logger.info("Eruption plot with expression/modification correlations")
                 expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome")
             except ValueError:
-                print("Regression scatterplot could not be calculated from the data.")
+                logger.error("Regression scatterplot could not be calculated from the data.")
+                pass
             try:
+
+                logger.info("Top 50 transcripts with most number of dignificant differential modification sites")
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="transcriptome")
             except ValueError:
                 print("Top 50 transcripts plot could not be calculated from the data.")
-    
-    # Generate HTML report
+                logger.error("Top 50 transcripts plot could not be calculated from the data.")
+                pass
+        # Generate HTML report
     _generate_report_if_possible(args.output_folder)
-
+    
 
 def main():
     parser = argparse.ArgumentParser(
@@ -2815,4 +2935,29 @@ def main():
     
     # Parse and run
     args = parser.parse_args()
+    
+    
+
+    print(args.output_folder)
+    if args.output_folder == "":
+        if os.path.exists("./dmode_progress.log"):
+            with open("./dmode_progress.log", "w") as file:
+                file.write("")
+        file_stream = logging.FileHandler("./dmode_progress.log")
+        file_stream.setFormatter(formatter)
+        logger.addHandler(stream)
+        logger.addHandler(file_stream)
+        logger.setLevel("INFO")
+    else:
+        if os.path.exists(f"{args.output_folder}/dmode_progress.log"):
+            with open(f"{args.output_folder}/dmode_progress.log", "w") as file:
+                file.write("")
+        file_stream = logging.FileHandler(f"{args.output_folder}/dmode_progress.log")
+        file_stream.setFormatter(formatter)
+        logger.addHandler(stream)
+        logger.addHandler(file_stream)
+        logger.setLevel("INFO")        
+        
     args.func(args)
+    
+    

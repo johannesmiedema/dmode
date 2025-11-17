@@ -290,7 +290,6 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
         ax.text(exp_diff_i, neg_log_p_i, str(positions_i), 
         fontsize=6, color='red', ha='center', va='bottom')
     
-        
     ax.legend()
     if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
         os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
