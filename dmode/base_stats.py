@@ -138,8 +138,9 @@ def generate_UMAP_plot(
     # Save the plot
     modification_name = base_modification_type_dict[modification_code]
     plt.savefig(
-        os.path.join(mod_folder, f"UMAP_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"UMAP_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )
 
@@ -254,8 +255,9 @@ def generate_PCA_Plot(
     # Save the plot
     modification_name = base_modification_type_dict[modification_code]
     plt.savefig(
-        os.path.join(mod_folder, f"PCA_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"PCA_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )
 
@@ -333,8 +335,9 @@ def generate_modsite_barplot(
     # Save the plot
     modification_name = base_modification_type_dict[modification_code]
     plt.savefig(
-        os.path.join(mod_folder, f"Modsite_Barplot_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"Modsite_Barplot_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )   
     
@@ -412,8 +415,9 @@ def generate_modification_distribution_plot(
     # Save the plot
     modification_name = base_modification_type_dict[modification_code]
     plt.savefig(
-        os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )       
 
@@ -500,8 +504,9 @@ def generate_modification_violin_plot(
     ax.set_facecolor('white')
     plt.tight_layout()
     plt.savefig(
-        os.path.join(mod_folder, f"Mod_Violin_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"Mod_Violin_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )
 
@@ -722,8 +727,9 @@ def barplot_intersections_database(
     plt.xticks(rotation=45, ha='right')
     plt.tight_layout()
     plt.savefig(
-        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )
 
@@ -749,8 +755,9 @@ def barplot_intersections_database(
     plt.xticks(rotation=45, ha='right')
     plt.tight_layout()
     plt.savefig(
-        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.pdf"),
-        format="pdf",
+        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.png"),
+        format="png",
+        dpi=300,
         bbox_inches="tight"
     )
     

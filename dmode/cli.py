@@ -69,6 +69,25 @@ BASE_MODIFICATION_TYPE_DICT = {
     "m5C": "m"
 }
 
+def _generate_report_if_possible(output_folder: str):
+    """
+    Attempt to generate an HTML report from the output folder.
+    This is called at the end of each analysis command. Non-fatal: failures are logged but don't stop execution.
+    """
+    try:
+        from dmode.report.generate_report import generate_html_report
+        # Get the parent folder (where all analyses are stored)
+        parent_folder = os.path.dirname(output_folder)
+        if not parent_folder or parent_folder == output_folder:
+            parent_folder = output_folder
+        
+        report_path = generate_html_report(parent_folder)
+        print(f"\n✓ HTML report generated: {report_path}")
+        print(f"  Open in browser: file://{os.path.abspath(report_path)}\n")
+    except Exception as e:
+        # Non-fatal: just print a warning
+        print(f"\nNote: Could not generate HTML report: {e}\n")
+
 def get_modification_codes(modification_types, dmode_object):
     """
     Get modification codes based on user input or auto-detect from data.
@@ -399,6 +418,9 @@ def differential_gene_modification_condition_comparison(args):
             genes_only=True,
             output_folder=args.output_folder,
         )
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 
@@ -634,6 +656,9 @@ def differential_transcript_modification_condition_comparison(args):
             genes_only=True,
             output_folder=args.output_folder,
         )
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 
@@ -811,6 +836,9 @@ def differential_gene_expression_analysis(args):
                 diff_exp_heatmap_pairwise(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "genome")
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 
@@ -978,6 +1006,9 @@ def differential_transcript_expression_analysis(args):
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 
@@ -1091,6 +1122,9 @@ def gene_basic_statistics(args):
                 rmbase_database[modification_of_split] = database_path_split
             print(rmbase_database)
             barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
         
         
 
@@ -1188,6 +1222,9 @@ def transcript_basic_statistics(args):
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
+    
 
 def metagene_plot(args):
     print("### Run Metagene Plot ###")
@@ -1214,6 +1251,8 @@ def metagene_plot(args):
         else:
             metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
 
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 
@@ -1602,6 +1641,9 @@ def gene_expression_and_modification_analysis(args):
             except ValueError:
                 print("Top 50 genes plot could not be calculated from the data.")
                 pass
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 def initialize_transcript_expression_and_modification_analysis(args):
     """
@@ -1967,6 +2009,9 @@ def transcript_expression_and_modification_analysis(args):
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="transcriptome")
             except ValueError:
                 print("Top 50 transcripts plot could not be calculated from the data.")
+    
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 
 def main():

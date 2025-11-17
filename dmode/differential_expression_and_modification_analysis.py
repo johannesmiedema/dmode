@@ -186,6 +186,9 @@ def gene_expression_vs_modification_differcence_scatterplot(
             os.makedirs(mod_output_dir, exist_ok=True)
             plt.savefig(os.path.join(mod_output_dir, f'gene_expression_vs_{modtype}_difference_scatterplot_combined.png'))
             plt.close()
+            
+            # Save the merged dataframe as CSV for HTML report
+            merged_df.to_csv(os.path.join(mod_output_dir, f'gene_expression_vs_{modtype}_difference_data.csv'), index=False)
 
             # Create individual plots for each significance category
             categories = [
@@ -412,6 +415,9 @@ def gene_expression_vs_modification_differcence_scatterplot(
             os.makedirs(mod_output_dir, exist_ok=True)
             plt.savefig(os.path.join(mod_output_dir, f'transcript_expression_vs_{modtype}_difference_scatterplot_combined.png'))
             plt.close()
+            
+            # Save the merged dataframe as CSV for HTML report
+            merged_df.to_csv(os.path.join(mod_output_dir, f'transcript_expression_vs_{modtype}_difference_data.csv'), index=False)
 
             # Create individual plots for each significance category
             categories = [
