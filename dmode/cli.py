@@ -1164,7 +1164,7 @@ def gene_basic_statistics(args):
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
 
     logger.info("Calculate basic statistics")
-    
+
     # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
     at_least_2_per_con = True
     for condition in DmodE_object.diff_gene_mod_dataframe_condition_dict.keys():
@@ -1288,27 +1288,42 @@ def transcript_basic_statistics(args):
     generate_modification_violin_plot : Violin plots showing modification frequency variation.
     barplot_intersections_database : Comparison of detected sites with known modification databases.
     """
+
+    logger.info("Preprocessing basic statistics")
+
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "transcript_basic_statistics")
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+
+    logger.info("Calculate basic statistics")
+
+    # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
+    at_least_2_per_con = True
+    for condition in DmodE_object.diff_transcript_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.diff_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
+            at_least_2_per_con = False    
+            logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
+            break
     
-        
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        logger.info("PCA")
-        generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
-        logger.info("UMAP")
-        generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
-        logger.info("Barplot modification sites")
+        moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
+        mod = moddict_formatted[possible_mod_code]
+        if at_least_2_per_con:
+            logger.info(f"PCA for {mod}")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            logger.info(f"UMAP for {mod}")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+        logger.info(f"Barplot modification sites for {mod}")
         generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
-        logger.info("Plot modification probablity distribution")
+        logger.info(f"Plot modification probablity distribution for {mod}")
         generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
-        logger.info("Violin plot modification probability distribution")
+        logger.info(f"Violin plot modification probability distribution for {mod}")
         generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
-        logger.info("Sample to sample plot of modification sites")
+        logger.info(f"Sample to sample plot of modification sites for {mod}")
         generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
     # Generate HTML report
@@ -2359,7 +2374,7 @@ def main():
         default=""
     )
     metadata_or_datafiles_transcript_stats.add_argument(
-        "--data-files", "-d", dest="datafiles", nargs="+", type=str,
+        "--data-files", "-d", dest="data_files", nargs="+", type=str,
         help="Provide every single data file separately here (requires --conditions and --samplenames).",
         default=[]
     )
