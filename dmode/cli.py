@@ -641,10 +641,10 @@ def differential_transcript_modification_condition_comparison(args):
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     
     logger.info("Generate volcano plots")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons[comparison], alpha=args.alpha
+                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -653,7 +653,7 @@ def differential_transcript_modification_condition_comparison(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     logger.info("Collect significant differentially modified positions")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
@@ -678,7 +678,7 @@ def differential_transcript_modification_condition_comparison(args):
     logger.info(f"Chosen GTF filepath: {args.gtf_file}")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
@@ -2073,7 +2073,7 @@ def transcript_expression_and_modification_analysis(args):
             raise ValueError(f"You must provide at least 2 samples per condition to run the differential transcript expression analysis! Condition '{condition}' has only 1 sample.")
 
     logger.info("Volcano plot differential transcript modification")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons:
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                 "", DmodE_object.diff_transcript_mod_comparisons[comparison], alpha=args.alpha_modification
@@ -2085,7 +2085,7 @@ def transcript_expression_and_modification_analysis(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     logger.info("Collect significant differentially modified positions")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons:
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
@@ -2109,7 +2109,7 @@ def transcript_expression_and_modification_analysis(args):
     logger.info("Associate gene ids to significant differentially modified positions")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons:
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
