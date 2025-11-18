@@ -641,10 +641,10 @@ def differential_transcript_modification_condition_comparison(args):
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     
     logger.info("Generate volcano plots")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+                "", DmodE_object.diff_transcript_mod_comparisons[comparison], alpha=args.alpha
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -653,7 +653,7 @@ def differential_transcript_modification_condition_comparison(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     logger.info("Collect significant differentially modified positions")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
@@ -678,7 +678,7 @@ def differential_transcript_modification_condition_comparison(args):
     logger.info(f"Chosen GTF filepath: {args.gtf_file}")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
@@ -865,6 +865,13 @@ def differential_gene_expression_analysis(args):
     os.makedirs(args.output_folder, exist_ok=True)
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_analysis(args)
     conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
+
+    # Check if at least 2 samples per condition are provided, if not raise ValueError
+    conditions_check = dict((x,list(condition_dict.values()).count(x)) for x in set(list(condition_dict.values())))
+    print(conditions_check)
+    for condition in conditions_check.keys():
+        if conditions_check[condition] < 2:
+            raise ValueError(f"At least 2 samples per condition are required for differential gene expression analysis! Condition '{condition}' has only {conditions_check[condition]} sample.")
     
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
@@ -1047,6 +1054,14 @@ def differential_transcript_expression_analysis(args):
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object, counts_df, condition_dict = initialize_transcript_expression_analysis(args)
+
+    # Check if at least 2 samples per condition are provided, if not raise ValueError
+    conditions_check = dict((x,list(condition_dict.values()).count(x)) for x in set(list(condition_dict.values())))
+    print(conditions_check)
+    for condition in conditions_check.keys():
+        if conditions_check[condition] < 2:
+            raise ValueError(f"At least 2 samples per condition are required for differential transcript expression analysis! Condition '{condition}' has only {conditions_check[condition]} sample.")
+    
     
     
     for reference in np.unique(args.reference_levels):
@@ -1639,6 +1654,12 @@ def gene_expression_and_modification_analysis(args):
     os.makedirs(args.output_folder, exist_ok=True)
     
     DmodE_object, counts_df, condition_dict = initialize_gene_expression_and_modification_analysis(args)
+
+    # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
+    at_least_2_per_con = True
+    for condition in DmodE_object.diff_gene_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.diff_gene_mod_dataframe_condition_dict[condition].values()) == 1:
+            raise ValueError(f"You must provide at least 2 samples per condition to run the differential gene expression analysis! Condition '{condition}' has only 1 sample.")
     
 
     logger.info("Volcano plot differential gene modification")
@@ -2045,13 +2066,17 @@ def transcript_expression_and_modification_analysis(args):
     
     DmodE_object, counts_df, condition_dict = initialize_transcript_expression_and_modification_analysis(args)
     
-    
+        # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
+    at_least_2_per_con = True
+    for condition in DmodE_object.diff_transcript_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.diff_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
+            raise ValueError(f"You must provide at least 2 samples per condition to run the differential transcript expression analysis! Condition '{condition}' has only 1 sample.")
 
     logger.info("Volcano plot differential transcript modification")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha_modification
+                "", DmodE_object.diff_transcript_mod_comparisons[comparison], alpha=args.alpha_modification
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -2060,7 +2085,7 @@ def transcript_expression_and_modification_analysis(args):
                     f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     logger.info("Collect significant differentially modified positions")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         if args.chrom == "":
@@ -2084,7 +2109,7 @@ def transcript_expression_and_modification_analysis(args):
     logger.info("Associate gene ids to significant differentially modified positions")
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict.keys():
+    for comparison in DmodE_object.diff_transcript_mod_comparisons.keys():
         reference_level = comparison.split("_VS_")[0]
         cond_level = comparison.split("_VS_")[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
