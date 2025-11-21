@@ -926,6 +926,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
         # Decorations - scientific style
         ax.set_xlabel('Modification frequency\ndifference (%)', fontsize=11)
         ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=11)
+        ax.set_title(Chr_names[i], fontsize=13)
         
         # Threshold lines
         ax.axhline(y=-np.log10(alpha), color='black', linestyle='--', linewidth=0.8, alpha=0.5)

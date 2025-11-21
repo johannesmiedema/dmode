@@ -1711,7 +1711,7 @@ def initialize_gene_expression_and_modification_analysis(args):
     if has_metadata:
         
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
-        DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
           # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
@@ -1729,7 +1729,7 @@ def initialize_gene_expression_and_modification_analysis(args):
 
     elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
-        DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
             # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
@@ -2118,7 +2118,7 @@ def initialize_transcript_expression_and_modification_analysis(args):
     
     if has_metadata:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
-        DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.transcript_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
           # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
@@ -2136,7 +2136,7 @@ def initialize_transcript_expression_and_modification_analysis(args):
 
     elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
-        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.transcript_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
             # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
@@ -2285,20 +2285,21 @@ def transcript_expression_and_modification_analysis(args):
 
     logger.info("Volcano plot differential transcript modification")
     for comparison in DmodE_object.diff_transcript_mod_comparisons:
+        comparison_key = f"{comparison[0]}_VS_{comparison[1]}"
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons[comparison], alpha=args.alpha_modification
+                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison_key], alpha=args.alpha_modification
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
+                os.makedirs(f"{args.output_folder}/{comparison_key}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
+                    f"{args.output_folder}/{comparison_key}/{comparison_key}_all_transcripts_in_one_volcano_plot.png", dpi=500
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        reference_level = comparison[0]
+        cond_level = comparison[1]
         if args.chrom == "":
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -2321,8 +2322,8 @@ def transcript_expression_and_modification_analysis(args):
     gtf_df = gtf_to_df(args.gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
     for comparison in DmodE_object.diff_transcript_mod_comparisons:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        reference_level = comparison[0]
+        cond_level = comparison[1]
         diff_transcript_mod_cond_extract_significant_transcripts(
             dmode_obj=DmodE_object,
             gtf_df=pd.DataFrame(gtf_df),
