@@ -1050,12 +1050,10 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
         top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
         
         for _, row in top_sig.iterrows():
-            color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
             pos_parts = str(row['positions']).split(':')
             label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
             ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
-                    fontsize=6, color=color, ha='center', va='bottom')
-
+                    fontsize=6, color='black', ha='center', va='bottom')
     # Decorations - scientific style
     ax.set_xlabel('Modification frequency difference (%)', fontsize=16)
     ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=16)
@@ -1520,13 +1518,12 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
         
         for _, row in top_sig.iterrows():
-            color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
             pos_parts = str(row['positions']).split(':')
             # Extract transcript ID (before "|") for cleaner labels
             chrom_clean = pos_parts[0].split('|')[0] if '|' in pos_parts[0] else pos_parts[0]
             label = f"{chrom_clean}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
             ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
-                    fontsize=6, color=color, ha='center', va='bottom')
+                    fontsize=6, color='black', ha='center', va='bottom')
 
     # Decorations - scientific style
     ax.set_xlabel('Modification frequency difference (%)', fontsize=16)

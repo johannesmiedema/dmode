@@ -261,36 +261,85 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     Gene/transcript names are annotated on significant points.
     Plots are saved as both SVG and PNG formats.
     """
-    fig, ax = plt.subplots(figsize=(10, 8))
-    ax.scatter(result_df['log2FoldChange'], -np.log10(result_df['padj']), color="gray", alpha=pvalue_threshold)
-    ax.axhline(-np.log10(pvalue_threshold), color='black', linestyle='--')
-    ax.axvline(lfc_threshold, color='black', linestyle='--')
-    ax.axvline(-lfc_threshold, color='black', linestyle='--')
-    ax.set_xlabel('Log2 Fold Change')
-    ax.set_ylabel('-Log10 Adjusted P-Value')
-    ax.set_title(f"{ref_level} vs {first_level}")
-    ## Color code upregulated and downregulated genes
-    upregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] > lfc_threshold)]
-    downregulated = result_df[(result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] < -lfc_threshold)]
-    ax.scatter(upregulated["log2FoldChange"], -np.log10(upregulated["padj"]), color="red", alpha=0.7, label=f"Significant increase (alpha={int(pvalue_threshold*100)}%)")
-    ax.scatter(downregulated["log2FoldChange"], -np.log10(downregulated["padj"]), color="blue", alpha=0.7, label=f"Significant decrease (alpha={int(pvalue_threshold*100)}%)")
+    import seaborn as sns
+    
+    # Scientific plotting style
+    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
+    fig, ax = plt.subplots(1, 1, figsize=(10, 8), facecolor="white")
+    
+    # Define colors matching scientific palette
+    color_decrease = '#4575B4'  # Blue for decrease
+    color_increase = '#D73027'  # Red for increase
+    color_ns = '#BDBDBD'  # Gray for not significant
+    
+    # Calculate -log10(padj)
+    result_df['neg_log_padj'] = -np.log10(result_df['padj'])
+    
+    # Create masks
+    upregulated = (result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] > lfc_threshold)
+    downregulated = (result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] < -lfc_threshold)
+    not_significant = ~(upregulated | downregulated)
+    
+    # Plot not significant points (gray)
+    ax.scatter(
+        result_df.loc[not_significant, 'log2FoldChange'],
+        result_df.loc[not_significant, 'neg_log_padj'],
+        color=color_ns, alpha=0.4, s=30, edgecolor='none', label='Not significant'
+    )
+    
+    # Plot downregulated points (blue)
+    ax.scatter(
+        result_df.loc[downregulated, 'log2FoldChange'],
+        result_df.loc[downregulated, 'neg_log_padj'],
+        color=color_decrease, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant decrease'
+    )
+    
+    # Plot upregulated points (red)
+    ax.scatter(
+        result_df.loc[upregulated, 'log2FoldChange'],
+        result_df.loc[upregulated, 'neg_log_padj'],
+        color=color_increase, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant increase'
+    )
     
     if operational_level == "genome":
         name = "gene_name"
     elif operational_level == "transcriptome":
         name = "transcript_name"
     
-    # Annotate blue points
-    for exp_diff_i, neg_log_p_i, positions_i in zip(downregulated["log2FoldChange"], -np.log10(downregulated["padj"]), downregulated[name]):
-        ax.text(exp_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='blue', ha='center', va='bottom')
-                                                            
-    # Annotate red points
-    for exp_diff_i, neg_log_p_i, positions_i in zip(upregulated["log2FoldChange"], -np.log10(upregulated["padj"]), upregulated[name]):
-        ax.text(exp_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='red', ha='center', va='bottom')
+    # Annotate top 10 most significant genes
+    significant_df = result_df[upregulated | downregulated].copy()
+    if len(significant_df) > 0:
+        # Sort by significance and take top 10
+        top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_padj')
+        
+        for _, row in top_sig.iterrows():
+            ax.text(row['log2FoldChange'], row['neg_log_padj'], row[name], 
+                    fontsize=6, color='black', ha='center', va='bottom')
     
-    ax.legend()
+    # Decorations - scientific style
+    ax.set_xlabel('Log$_2$ fold change', fontsize=16)
+    ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=16)
+    
+    # Threshold lines
+    ax.axhline(y=-np.log10(pvalue_threshold), color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=lfc_threshold, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=-lfc_threshold, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    
+    ax.set_facecolor('white')
+    
+    # Clean axes - only show left and bottom
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_visible(True)
+    ax.spines['bottom'].set_visible(True)
+    ax.spines['left'].set_linewidth(1.0)
+    ax.spines['bottom'].set_linewidth(1.0)
+    
+    # Add legend
+    ax.legend(frameon=False, loc='upper right', fontsize=12)
+    
+    plt.tight_layout()
+    
     if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
         os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
     output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
