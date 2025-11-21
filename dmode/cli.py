@@ -421,7 +421,6 @@ def differential_gene_modification_condition_comparison(args):
             #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
             moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
             mod_code = moddict_formatted[mod_code]
-            print("DEBUG: Generating volcano plots for modification type:", mod_code)
             if args.chrom == "":
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
                     "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
@@ -727,7 +726,6 @@ def differential_transcript_modification_condition_comparison(args):
             #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
             moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
             mod_code = moddict_formatted[mod_code]
-            print("DEBUG: Generating volcano plots for modification type:", mod_code)
             if args.chrom == "":
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                     "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code

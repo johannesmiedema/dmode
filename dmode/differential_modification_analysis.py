@@ -844,18 +844,19 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
     -----
     - Creates a 4-column grid with as many rows as needed
     - Color coding:
-        - Gray: not significant or effect size < 4%
-        - Blue: significant decrease
-        - Red: significant increase
-    - Includes position annotations for significant points
-    - Horizontal line at -log10(p) = 1.29 (p ≈ 0.05)
+        - Gray (#BDBDBD): not significant or effect size < 4%
+        - Blue (#4575B4): significant decrease
+        - Red (#D73027): significant increase
+    - Horizontal line at -log10(alpha) for significance threshold
     - Vertical lines at ±4% modification difference
     - X-axis range: -100% to +100%
+    - Scientific styling with minimal decorations
     
     The plot helps visualize both statistical significance and biological relevance
     of modification changes across the genome.
     """
-
+    import seaborn as sns
+    
     #filter data_analyzed by modtype if provided
     if modtype is not None:
         Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
@@ -869,8 +870,15 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
 
     num_rows, num_cols = math.ceil(number_of_subplots // 4) , 4
     
-    fig, axes = plt.subplots(num_rows, num_cols, figsize=(4*num_cols, 4*num_rows))
+    # Scientific plotting style
+    sns.set_theme(style="white", font_scale=1.0, rc={"axes.labelsize": 12, "axes.titlesize": 13, "xtick.labelsize": 10, "ytick.labelsize": 10})
+    fig, axes = plt.subplots(num_rows, num_cols, figsize=(4*num_cols, 4*num_rows), facecolor="white")
     axes = axes.flatten()  # To easily index subplots in a 1D loop
+
+    # Define colors matching scientific palette
+    color_decrease = '#4575B4'  # Blue for decrease
+    color_increase = '#D73027'  # Red for increase
+    color_ns = '#BDBDBD'  # Gray for not significant
 
     for i in range(number_of_chromosomes):
         ax = axes[i]
@@ -881,54 +889,63 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
         red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
         gray_mask = ~(blue_mask | red_mask)
 
-        # Plot gray points
+        # Plot gray points (not significant)
         ax.scatter(
             final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
             final_analysis_df.loc[gray_mask, 'neg_log_p'],
-            color='gray', alpha=0.5, label='Not significant'
+            color=color_ns, alpha=0.4, s=20, edgecolor='none'
         )
 
-        # Plot blue points
+        # Plot blue points (significant decrease)
         ax.scatter(
             final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
             final_analysis_df.loc[blue_mask, 'neg_log_p'],
-            color='blue', alpha=0.8, label=f"Significant decrease (alpha={int(alpha*100)}%)"
+            color=color_decrease, alpha=0.8, s=30, edgecolor='black', linewidth=0.3
         )
 
-        # Annotate blue points
-        for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
-                                                            final_analysis_df[blue_mask]["neg_log_p"],
-                                                            final_analysis_df[blue_mask]["positions"]):
-            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-                    fontsize=6, color='blue', ha='center', va='bottom')
-
-        # Plot red points
+        # Plot red points (significant increase)
         ax.scatter(
             final_analysis_df.loc[red_mask, 'mod_freq_diff'],
             final_analysis_df.loc[red_mask, 'neg_log_p'],
-            color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
+            color=color_increase, alpha=0.8, s=30, edgecolor='black', linewidth=0.3
         )
 
-        # Annotate red points          
-        for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
-                                                            final_analysis_df[red_mask]["neg_log_p"],
-                                                            final_analysis_df[red_mask]["positions"]):
-            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-                    fontsize=6, color='red', ha='center', va='bottom')
+        # Annotate top 10 most significant points with simplified labels
+        significant_df = final_analysis_df[blue_mask | red_mask].copy()
+        if len(significant_df) > 0:
+            # Sort by significance and take top 10
+            top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
+            
+            for _, row in top_sig.iterrows():
+                color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
+                pos_parts = str(row['positions']).split(':')
+                label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+                ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
+                        fontsize=6, color=color, ha='center', va='bottom')
 
-        # Decorations
-        ax.set_xlabel('modification frequency difference (%)', fontsize=8)
-        ax.set_ylabel('-log10(p-adjusted)', fontsize=8)
-        ax.set_title(Chr_names[i], fontsize=10)
-        ax.axhline(y=1.29, color='black', linestyle='--', linewidth=1)
-        ax.axvline(x=4, color='black', linestyle='--', linewidth=1)
-        ax.axvline(x=-4, color='black', linestyle='--', linewidth=1)
-        ax.grid(True)
+        # Decorations - scientific style
+        ax.set_xlabel('Modification frequency\ndifference (%)', fontsize=11)
+        ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=11)
+        
+        # Threshold lines
+        ax.axhline(y=-np.log10(alpha), color='black', linestyle='--', linewidth=0.8, alpha=0.5)
+        ax.axvline(x=4, color='black', linestyle='--', linewidth=0.8, alpha=0.5)
+        ax.axvline(x=-4, color='black', linestyle='--', linewidth=0.8, alpha=0.5)
+        
         ax.set_xlim(-100, 100)
+        ax.set_facecolor('white')
+        
+        # Clean axes - only show left and bottom
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['left'].set_visible(True)
+        ax.spines['bottom'].set_visible(True)
+        ax.spines['left'].set_linewidth(1.0)
+        ax.spines['bottom'].set_linewidth(1.0)
 
-        # Optional: add legend only for the first subplot
-        if i == 0:
-            ax.legend(fontsize=6)
+    # Hide empty subplots
+    for i in range(number_of_chromosomes, len(axes)):
+        axes[i].set_visible(False)
 
     plt.tight_layout()
     return fig
@@ -964,28 +981,31 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
         
     Notes
     -----
-    - Creates a single 8x10 inch figure
+    - Creates a single figure with scientific styling
     - Color coding:
-        - Gray: not significant or effect size < 4%
-        - Blue: significant decrease
-        - Red: significant increase
-    - Includes position annotations for significant points (fontsize=6)
+        - Gray (#BDBDBD): not significant or effect size < 4%
+        - Blue (#4575B4): significant decrease
+        - Red (#D73027): significant increase
     - Reference lines:
-        - Horizontal at -log10(p) = 1.29 (p ≈ 0.05)
+        - Horizontal at -log10(alpha) for significance threshold
         - Vertical at ±4% modification difference
     - X-axis range: -100% to +100%
-    - Includes legend and grid for better readability
+    - Clean, publication-quality appearance
+    - Top 10 most significant positions are annotated
     
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
     """
-
+    import seaborn as sns
+    
     #filter data_analyzed by modtype if provided
     if modtype is not None:
         Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
 
-    fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
-    ax = ax1
+    # Scientific plotting style
+    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
+    fig, ax = plt.subplots(1, 1, figsize=(10, 8), facecolor="white")
+    
     if chr != "":
         final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
     else:
@@ -996,54 +1016,69 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
     gray_mask = ~(blue_mask | red_mask)
 
-    # Plot gray points
+    # Define colors matching scientific palette
+    color_decrease = '#4575B4'  # Blue for decrease
+    color_increase = '#D73027'  # Red for increase
+    color_ns = '#BDBDBD'  # Gray for not significant
+
+    # Plot gray points (not significant)
     ax.scatter(
         final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
         final_analysis_df.loc[gray_mask, 'neg_log_p'],
-        color='gray', alpha=0.5, label='Not significant'
+        color=color_ns, alpha=0.4, s=30, edgecolor='none', label='Not significant'
     )
 
-    # Plot blue points
+    # Plot blue points (significant decrease)
     ax.scatter(
         final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
         final_analysis_df.loc[blue_mask, 'neg_log_p'],
-        color='blue', alpha=0.8, label=f"Significant decrease (alpha={int(alpha*100)}%)"
+        color=color_decrease, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant decrease'
     )
 
-    # Annotate blue points
-    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
-                                                            final_analysis_df[blue_mask]["neg_log_p"],
-                                                            final_analysis_df[blue_mask]["positions"]):
-            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-            fontsize=6, color='blue', ha='center', va='bottom')
-
-    # Plot red points
+    # Plot red points (significant increase)
     ax.scatter(
         final_analysis_df.loc[red_mask, 'mod_freq_diff'],
         final_analysis_df.loc[red_mask, 'neg_log_p'],
-        color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
+        color=color_increase, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant increase'
     )
 
-    # Annotate red points
-    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
-                                                    final_analysis_df[red_mask]["neg_log_p"],
-                                                    final_analysis_df[red_mask]["positions"]):
-        ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='red', ha='center', va='bottom')
+    # Annotate top 10 most significant points with simplified labels
+    significant_df = final_analysis_df[blue_mask | red_mask].copy()
+    if len(significant_df) > 0:
+        # Sort by significance and take top 10
+        top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
+        
+        for _, row in top_sig.iterrows():
+            color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
+            pos_parts = str(row['positions']).split(':')
+            label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+            ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
+                    fontsize=6, color=color, ha='center', va='bottom')
 
-    # Decorations
-    ax.set_xlabel('modification frequency difference (%)', fontsize=8)
-    ax.set_ylabel('-log10(p-adjusted)', fontsize=8)
-    ax.set_title(chr, fontsize=10)
-    ax.axhline(y=1.29, color='black', linestyle='--', linewidth=1)
-    ax.axvline(x=4, color='black', linestyle='--', linewidth=1)
-    ax.axvline(x=-4, color='black', linestyle='--', linewidth=1)
-    ax.grid(True)
+    # Decorations - scientific style
+    ax.set_xlabel('Modification frequency difference (%)', fontsize=16)
+    ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=16)
+    
+    # Threshold lines
+    ax.axhline(y=-np.log10(alpha), color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=4, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=-4, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    
     ax.set_xlim(-100, 100)
+    ax.set_facecolor('white')
+    
+    # Clean axes - only show left and bottom
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_visible(True)
+    ax.spines['bottom'].set_visible(True)
+    ax.spines['left'].set_linewidth(1.0)
+    ax.spines['bottom'].set_linewidth(1.0)
 
-    # Optional: add legend only for the first subplot
-    ax.legend(fontsize=6)
+    # Add legend
+    ax.legend(frameon=False, loc='upper right', fontsize=12)
 
+    plt.tight_layout()
     return fig
 
 
@@ -1390,7 +1425,7 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     
 def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
     """
-    Generate a single volcano plot for one chromosome or all chromosomes combined.
+    Generate a single volcano plot for one chromosome or all transcripts combined.
     
     This function creates a volcano plot showing the relationship between modification
     frequency difference and statistical significance, with optional chromosome filtering.
@@ -1416,88 +1451,102 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         
     Notes
     -----
-    - Creates a single 8x10 inch figure
+    - Creates a single figure with scientific styling
     - Color coding:
-        - Gray: not significant or effect size < 4%
-        - Blue: significant decrease
-        - Red: significant increase
-    - Includes position annotations for significant points (fontsize=6)
+        - Gray (#BDBDBD): not significant or effect size < 4%
+        - Blue (#4575B4): significant decrease
+        - Red (#D73027): significant increase
     - Reference lines:
-        - Horizontal at -log10(p) = 1.29 (p ≈ 0.05)
+        - Horizontal at -log10(alpha) for significance threshold
         - Vertical at ±4% modification difference
     - X-axis range: -100% to +100%
-    - Includes legend and grid for better readability
+    - Clean, publication-quality appearance
+    - Top 10 most significant positions are annotated
     
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
     """
+    import seaborn as sns
+    
     #filter data_analyzed by modtype if provided
     if modtype is not None:
         Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
 
-    fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
-    ax = ax1
+    # Scientific plotting style
+    sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
+    fig, ax = plt.subplots(1, 1, figsize=(10, 8), facecolor="white")
+    
     if chr != "":
         final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
     else:
         final_analysis_df = Data_analyzed
-    
-    
-    final_analysis_df["positions_short"] = [str(element.split("|")[0]) + str(element.split("|")[-1]) for element in final_analysis_df["positions"]]
-    
     
     # Create masks
     blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
     red_mask = (final_analysis_df['mod_freq_diff'] >= 4) & (final_analysis_df['padj'] < alpha)
     gray_mask = ~(blue_mask | red_mask)
 
-    # Plot gray points
+    # Define colors matching scientific palette
+    color_decrease = '#4575B4'  # Blue for decrease
+    color_increase = '#D73027'  # Red for increase
+    color_ns = '#BDBDBD'  # Gray for not significant
+
+    # Plot gray points (not significant)
     ax.scatter(
         final_analysis_df.loc[gray_mask, 'mod_freq_diff'],
         final_analysis_df.loc[gray_mask, 'neg_log_p'],
-        color='gray', alpha=0.5, label='Not significant'
+        color=color_ns, alpha=0.4, s=30, edgecolor='none', label='Not significant'
     )
 
-    # Plot blue points
+    # Plot blue points (significant decrease)
     ax.scatter(
         final_analysis_df.loc[blue_mask, 'mod_freq_diff'],
         final_analysis_df.loc[blue_mask, 'neg_log_p'],
-        color='blue', alpha=0.8, label=f"Significant decrease (< -{int(alpha*100)}%)"
+        color=color_decrease, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant decrease'
     )
 
-    # Annotate blue points
-    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[blue_mask]["mod_freq_diff"],
-                                                            final_analysis_df[blue_mask]["neg_log_p"],
-                                                            final_analysis_df[blue_mask]["positions_short"]):
-            ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-            fontsize=6, color='blue', ha='center', va='bottom')
-
-    # Plot red points
+    # Plot red points (significant increase)
     ax.scatter(
         final_analysis_df.loc[red_mask, 'mod_freq_diff'],
         final_analysis_df.loc[red_mask, 'neg_log_p'],
-        color='red', alpha=0.8, label=f"Significant increase (alpha={int(alpha*100)}%)"
+        color=color_increase, alpha=0.8, s=50, edgecolor='black', linewidth=0.5, label='Significant increase'
     )
 
-    # Annotate red points
-    for mod_freq_diff_i, neg_log_p_i, positions_i in zip(final_analysis_df[red_mask]["mod_freq_diff"],
-                                                    final_analysis_df[red_mask]["neg_log_p"],
-                                                    final_analysis_df[red_mask]["positions_short"]):
-        ax.text(mod_freq_diff_i, neg_log_p_i, str(positions_i), 
-        fontsize=6, color='red', ha='center', va='bottom')
+    # Annotate top 10 most significant points with simplified labels
+    significant_df = final_analysis_df[blue_mask | red_mask].copy()
+    if len(significant_df) > 0:
+        # Sort by significance and take top 10
+        top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
+        
+        for _, row in top_sig.iterrows():
+            color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
+            pos_parts = str(row['positions']).split(':')
+            label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+            ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
+                    fontsize=6, color=color, ha='center', va='bottom')
 
-    # Decorations
-    ax.set_xlabel('modification frequency difference (%)', fontsize=8)
-    ax.set_ylabel('-log10(p-adjusted)', fontsize=8)
-    ax.set_title(chr, fontsize=10)
-    ax.axhline(y=1.29, color='black', linestyle='--', linewidth=1)
-    ax.axvline(x=4, color='black', linestyle='--', linewidth=1)
-    ax.axvline(x=-4, color='black', linestyle='--', linewidth=1)
-    ax.grid(True)
+    # Decorations - scientific style
+    ax.set_xlabel('Modification frequency difference (%)', fontsize=16)
+    ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=16)
+    
+    # Threshold lines
+    ax.axhline(y=-np.log10(alpha), color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=4, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    ax.axvline(x=-4, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
+    
     ax.set_xlim(-100, 100)
+    ax.set_facecolor('white')
+    
+    # Clean axes - only show left and bottom
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_visible(True)
+    ax.spines['bottom'].set_visible(True)
+    ax.spines['left'].set_linewidth(1.0)
+    ax.spines['bottom'].set_linewidth(1.0)
 
-    # Optional: add legend only for the first subplot
-    ax.legend(fontsize=6)
+    # Add legend
+    ax.legend(frameon=False, loc='upper right', fontsize=12)
 
     plt.tight_layout()
     return fig
