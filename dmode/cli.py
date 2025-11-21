@@ -132,10 +132,20 @@ def get_modification_codes(modification_types, dmode_object):
             for df_list in dmode_object.diff_gene_mod_dataframe_condition_dict.values():
                 for df in list(df_list.values()):
                     present_modifications.append(list(set(df['modified base code'].to_list())))
+
+        if hasattr(dmode_object, 'basic_gene_mod_dataframe_condition_dict'):
+            for df_list in dmode_object.basic_gene_mod_dataframe_condition_dict.values():
+                for df in list(df_list.values()):
+                    present_modifications.append(list(set(df['modified base code'].to_list())))
         
         # Check transcript-level data
         if hasattr(dmode_object, 'diff_transcript_mod_dataframe_condition_dict'):
             for df_list in dmode_object.diff_transcript_mod_dataframe_condition_dict.values():
+                for df in list(df_list.values()):
+                    present_modifications.append(list(set(df['modified base code'].to_list())))
+
+        if hasattr(dmode_object, 'basic_transcript_mod_dataframe_condition_dict'):
+            for df_list in dmode_object.basic_transcript_mod_dataframe_condition_dict.values():
                 for df in list(df_list.values()):
                     present_modifications.append(list(set(df['modified base code'].to_list())))
         
@@ -233,7 +243,7 @@ def diff_gene_mod_fundamental_analysis(args):
     """
     if args.metadata != "":
         DmodE_object = DmodE()
-        DmodE_object.diff_gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.gene_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
         logger.info("Metadata\n")
         for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
@@ -256,7 +266,7 @@ def diff_gene_mod_fundamental_analysis(args):
 
     elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
         DmodE_object = DmodE()
-        DmodE_object.diff_gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
         logger.info("Metadata\n")
         for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
@@ -504,7 +514,7 @@ def diff_transcript_mod_fundamental_analysis(args):
     
     if args.metadata != "":
         DmodE_object = DmodE()
-        DmodE_object.diff_transcript_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.transcript_mod_preprocess_data(metadata=args.metadata, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
 
         logger.info("Metadata\n")
@@ -527,7 +537,7 @@ def diff_transcript_mod_fundamental_analysis(args):
     
     elif args.data_files != [] and args.conditions != []:
         DmodE_object = DmodE()
-        DmodE_object.diff_transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
+        DmodE_object.transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
         logger.info("Metadata\n")
         for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
@@ -1095,8 +1105,7 @@ def gene_basic_statistics(args):
     modification data processed through the `DmodE` pipeline. It identifies all modification
     types present across samples and generates multiple statistical and visualization
     outputs, including PCA, UMAP, barplots, and violin plots for each detected modification
-    type. Optionally, it compares modification sites with external databases and computes
-    metagene coverage profiles.
+    type. Optionally, it compares modification sites with external databases.
 
     Parameters
     ----------
@@ -1112,16 +1121,12 @@ def gene_basic_statistics(args):
             Condition labels corresponding to the data files.
         samplenames : list of str
             Sample names corresponding to the input data files.
-        reference_levels : list of str
-            Reference condition(s) used for comparison in preprocessing.
         minimum_coverage : int
             Minimum read coverage threshold for including modification sites.
         minimum_mod_frequency : float
             Minimum modification frequency threshold for site inclusion.
         output_folder : str
             Directory where all plots and result files will be saved.
-        pvalue_correction : str
-            Multiple testing correction method used in the preprocessing step.
         rmbase_database_file : list of str
             Optional list of database file paths for known RNA modification sites.
             Each entry should follow the format `"ModType:/path/to/database.txt"`.
@@ -1144,7 +1149,6 @@ def gene_basic_statistics(args):
        - Visualize genomic modification distributions across conditions.
        - If RMBBase database paths are provided, compute overlaps between detected
          modifications and known modification sites via `barplot_intersections_database`.
-    4. Compute metagene body coverage plots to visualize modification enrichment along gene bodies.
 
     Raises
     ------
@@ -1157,33 +1161,75 @@ def gene_basic_statistics(args):
       in the dataset from the `modified base code` column.
     - RMBBase database comparisons require specifying recognized modification type labels
       (e.g., `"m6A"`, `"m5C"`, `"Um"`) mapped to internal base codes.
-    - The metagene coverage analysis uses normalization by maximum signal (`normalization="max"`)
-      and defaults to a minimum coverage filter of 3.
+
 
     See Also
     --------
-    diff_gene_mod_fundamental_analysis : Preprocess gene-level modification data.
+    basic_gene_mod_fundamental_analysis : Preprocess gene-level modification data.
     generate_PCA_Plot : Principal Component Analysis visualization.
     generate_UMAP_plot : UMAP dimensionality reduction visualization.
     generate_modsite_barplot : Distribution summary of modification sites.
     generate_modification_distribution_plot : Genome-wide distribution of modification frequencies.
     generate_modification_violin_plot : Violin plots showing modification frequency variation.
     barplot_intersections_database : Comparison of detected sites with known modification databases.
-    metagene_body_coverage : Compute modification coverage profiles along annotated genes.
     """
     logger.info("Preprocessing basic statistics")
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "gene_basic_statistics")
     os.makedirs(args.output_folder, exist_ok=True)
     
-    DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    ###### PREPROCESS DATA ######
+    
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        DmodE_object.gene_mod_preprocess_data(metadata=args.metadata,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.basic_gene_mod_data_files,DmodE_object.basic_gene_mod_conditions, DmodE_object.basic_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+
+        # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+    elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
+        DmodE_object = DmodE()
+        DmodE_object.gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.basic_gene_mod_data_files,DmodE_object.basic_gene_mod_conditions, DmodE_object.basic_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        
+        # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+    else:
+        logger.error("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+
+    ##### CALCULATE BASIC STATISTICS #####
 
     logger.info("Calculate basic statistics")
 
     # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
     at_least_2_per_con = True
-    for condition in DmodE_object.diff_gene_mod_dataframe_condition_dict.keys():
-        if len(DmodE_object.diff_gene_mod_dataframe_condition_dict[condition].values()) == 1:
+    for condition in DmodE_object.basic_gene_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.basic_gene_mod_dataframe_condition_dict[condition].values()) == 1:
             at_least_2_per_con = False    
             logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
             break
@@ -1196,17 +1242,17 @@ def gene_basic_statistics(args):
         #Only create UMAP and PCA if there are at least 2 samples per condition
         if at_least_2_per_con:
             logger.info(f"PCA for {mod}")
-            generate_PCA_Plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
             logger.info(f"UMAP for {mod}")
-            generate_UMAP_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Violin plot modification probability distribution {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         
         if args.rmbase_database_file != "":
             logger.info(f"Generate intersection plots of modification sites with RMBase data for {mod}")
@@ -1217,7 +1263,7 @@ def gene_basic_statistics(args):
                 database_path_split = database_split[1]
                 rmbase_database[modification_of_split] = database_path_split
             print(rmbase_database)
-            barplot_intersections_database(processed_dataframes=DmodE_object.diff_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
+            barplot_intersections_database(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -1232,8 +1278,7 @@ def transcript_basic_statistics(args):
     modification data processed through the `DmodE` pipeline. It identifies all modification
     types present across samples and generates multiple statistical and visualization
     outputs, including PCA, UMAP, barplots, and violin plots for each detected modification
-    type. Optionally, it compares modification sites with external databases and computes
-    metagene coverage profiles.
+    type. Optionally, it compares modification sites with external databases.
 
     Parameters
     ----------
@@ -1249,16 +1294,12 @@ def transcript_basic_statistics(args):
             Condition labels corresponding to the data files.
         samplenames : list of str
             Sample names corresponding to the input data files.
-        reference_levels : list of str
-            Reference condition(s) used for comparison in preprocessing.
         minimum_coverage : int
             Minimum read coverage threshold for including modification sites.
         minimum_mod_frequency : float
             Minimum modification frequency threshold for site inclusion.
         output_folder : str
             Directory where all plots and result files will be saved.
-        pvalue_correction : str
-            Multiple testing correction method used in the preprocessing step.
         rmbase_database_file : list of str
             Optional list of database file paths for known RNA modification sites.
             Each entry should follow the format `"ModType:/path/to/database.txt"`.
@@ -1295,7 +1336,7 @@ def transcript_basic_statistics(args):
 
     See Also
     --------
-    diff_transcript_mod_fundamental_analysis : Preprocess transcript-level modification data.
+    basic_transcript_mod_fundamental_analysis : Preprocess transcript-level modification data.
     generate_PCA_Plot : Principal Component Analysis visualization.
     generate_UMAP_plot : UMAP dimensionality reduction visualization.
     generate_modsite_barplot : Distribution summary of modification sites.
@@ -1310,14 +1351,57 @@ def transcript_basic_statistics(args):
     args.output_folder = os.path.join(args.output_folder, "transcript_basic_statistics")
     os.makedirs(args.output_folder, exist_ok=True)
     
-    DmodE_object = diff_transcript_mod_fundamental_analysis(args)
+    ###### PREPROCESS DATA ######
+
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        DmodE_object.transcript_mod_preprocess_data(metadata=args.metadata,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+
+        logger.info("Metadata\n")
+        for data_file,condition,sample in zip(DmodE_object.basic_transcript_mod_data_files,DmodE_object.basic_transcript_mod_conditions,DmodE_object.basic_transcript_mod_samplenames):
+            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+    
+    elif args.data_files != [] and args.conditions != []:
+        DmodE_object = DmodE()
+        DmodE_object.transcript_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+        logger.info("Metadata\n")
+        for data_file,condition,sample in zip(DmodE_object.basic_transcript_mod_data_files,DmodE_object.basic_transcript_mod_conditions,DmodE_object.basic_transcript_mod_samplenames):
+            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+    
+          # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+        
+    else:
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
 
     logger.info("Calculate basic statistics")
 
     # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
     at_least_2_per_con = True
-    for condition in DmodE_object.diff_transcript_mod_dataframe_condition_dict.keys():
-        if len(DmodE_object.diff_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
+    for condition in DmodE_object.basic_transcript_mod_dataframe_condition_dict.keys():
+        if len(DmodE_object.basic_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
             at_least_2_per_con = False    
             logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
             break
@@ -1329,17 +1413,17 @@ def transcript_basic_statistics(args):
         mod = moddict_formatted[possible_mod_code]
         if at_least_2_per_con:
             logger.info(f"PCA for {mod}")
-            generate_PCA_Plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
             logger.info(f"UMAP for {mod}")
-            generate_UMAP_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Violin plot modification probability distribution for {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.diff_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -1351,7 +1435,51 @@ def metagene_plot(args):
     args.output_folder = os.path.join(args.output_folder, "metagene_plot")
     os.makedirs(args.output_folder, exist_ok=True)
     
-    DmodE_object = diff_gene_mod_fundamental_analysis(args)
+    ###### PREPROCESS DATA ######
+    
+    if args.metadata != "":
+        DmodE_object = DmodE()
+        DmodE_object.gene_mod_preprocess_data(metadata=args.metadata,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.basic_gene_mod_data_files,DmodE_object.basic_gene_mod_conditions, DmodE_object.basic_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+
+        # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+    elif args.data_files != [] and args.conditions != [] and args.samplenames != []:
+        DmodE_object = DmodE()
+        DmodE_object.gene_mod_preprocess_data(data_files=args.data_files,conditions=args.conditions,samplenames=args.samplenames,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency, comparison=False)
+
+        logger.info("Metadata\n")
+        for data_file, condition, sample in zip(DmodE_object.basic_gene_mod_data_files,DmodE_object.basic_gene_mod_conditions, DmodE_object.basic_gene_mod_samplenames):
+            logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        
+        # Filter data by specified modification types if provided
+        if hasattr(args, 'modification') and args.modification:
+            modification_codes = []
+            for mod_type in args.modification:
+                if mod_type in BASE_MODIFICATION_TYPE_DICT:
+                    modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
+                else:
+                    logger.warning(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+            if modification_codes:
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
+
+    else:
+        logger.error("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+        raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
+    
+    ##### CALCULATE METAGENE COVERAGE #####
         
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     logger.info("Preparation of gene body analysis")
@@ -2226,11 +2354,6 @@ def main():
         default=[]
     )
     required_gene_basic_stats.add_argument(
-        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        required=True
-    )
-    required_gene_basic_stats.add_argument(
         "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
@@ -2252,10 +2375,6 @@ def main():
         default=[]
     )
     optional_gene_basic_stats.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
-        default=0.01
-    )
-    optional_gene_basic_stats.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
@@ -2269,11 +2388,6 @@ def main():
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
-    )
-    optional_gene_basic_stats.add_argument(
-        "--p_value_correction","-v",dest="pvalue_correction",type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
     )
     optional_gene_basic_stats.add_argument(
         "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
@@ -2319,11 +2433,6 @@ def main():
         default=[]
     )
     required_metagene_plot.add_argument(
-        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        required=True
-    )
-    required_metagene_plot.add_argument(
         "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
@@ -2345,10 +2454,6 @@ def main():
         default=[]
     )
     optional_metagene_plot.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
-        default=0.01
-    )
-    optional_metagene_plot.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
@@ -2362,11 +2467,6 @@ def main():
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
-    )
-    optional_metagene_plot.add_argument(
-        "--p_value_correction","-v",dest="pvalue_correction",type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
     )
     optional_metagene_plot.add_argument(
         "--metagene_min_coverage", dest="metagene_min_coverage",nargs="+",type=str, 
@@ -2404,11 +2504,6 @@ def main():
         default=[]
     )
     required_transcript_basic_stats.add_argument(
-        "--reference_levels","-r",dest="reference_levels",nargs="+",type=str,
-        help="Define which of the provided conditions should be used as a ctrl sample.",
-        required=True
-    )
-    required_transcript_basic_stats.add_argument(
         "--gtf-file","-g",dest="gtf_file",type=str,help="Path to gtf file of genome the data was aligned to.",
         required=True
     )
@@ -2430,10 +2525,6 @@ def main():
         default=[]
     )
     optional_transcript_basic_stats.add_argument(
-        "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
-        default=0.01
-    )
-    optional_transcript_basic_stats.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
@@ -2447,11 +2538,6 @@ def main():
         "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
         help="Define a minimum modification frequency",
         default=10
-    )
-    optional_transcript_basic_stats.add_argument(
-        "--p_value_correction","-v",dest="pvalue_correction",type=str,
-        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
-        default="SLIM",
     )
     optional_transcript_basic_stats.add_argument(
         "--rmbase_database_file", "-b", dest="rmbase_database_file",nargs="+",type=str, 
