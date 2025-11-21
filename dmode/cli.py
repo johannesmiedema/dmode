@@ -377,39 +377,81 @@ def differential_gene_modification_condition_comparison(args):
     os.makedirs(args.output_folder, exist_ok=True)
     DmodE_object = diff_gene_mod_fundamental_analysis(args)
     
+    # Check how many modification types are present
+    modification_codes = get_modification_codes(args.modification if hasattr(args, 'modification') else None, DmodE_object)
+    generate_all_mods_folder = len(modification_codes) > 1
 
-    logger.info("Generate volcano plots")
+    if generate_all_mods_folder:
+        logger.info("Generate volcano plots for all modifications combined")
+        for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
+            if args.chrom == "":
+                logger.info("Volcano plots")
+                fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                    "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
+                )
+                fig2 = diff_gene_mod_cond_generate_volcano_plots(
+                    DmodE_object.diff_gene_mod_chr_names,
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                )
+
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
+                    )
+                    fig2.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_grid_volcano_plot.png"
+                    )
+            else:
+                fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                    args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
+                )
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
+                    )
+
+    logger.info("Generate volcano plots for individual modifications")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        if args.chrom == "":
-            logger.info("Volcano plots")
-            fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
-            )
-            fig2 = diff_gene_mod_cond_generate_volcano_plots(
-                DmodE_object.diff_gene_mod_chr_names,
-                DmodE_object.diff_gene_mod_comparisons_dict[comparison],
-                alpha=args.alpha,
-            )
+        for mod_code in modification_codes:
+            #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
+            moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
+            mod_code = moddict_formatted[mod_code]
+            print("DEBUG: Generating volcano plots for modification type:", mod_code)
+            if args.chrom == "":
+                fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                    "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                )
+                fig2 = diff_gene_mod_cond_generate_volcano_plots(
+                    DmodE_object.diff_gene_mod_chr_names,
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    modtype=mod_code
+                )
 
-            if args.output_folder != "":
-                os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
-                fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_in_one_volcano_plot_{mod_code}.png", dpi=500
+                    )
+                    fig2.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_grid_volcano_plot_{mod_code}.png"
+                    )
+            else:
+                fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
+                    args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
                 )
-                fig2.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
-                )
-        else:
-            fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
-            )
-            if args.output_folder != "":
-                os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
-                fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
-                )
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.png", dpi=500
+                    )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         reference_level = comparison.split("_VS_")[0]
@@ -650,18 +692,63 @@ def differential_transcript_modification_condition_comparison(args):
     
     DmodE_object = diff_transcript_mod_fundamental_analysis(args)
     
-    logger.info("Generate volcano plots")
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
-        if args.chrom == "":
-            fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
-            )
-            if args.output_folder != "":
-                os.makedirs(args.output_folder, exist_ok=True)
-                os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
-                fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
+    # Check how many modification types are present
+    modification_codes = get_modification_codes(args.modification if hasattr(args, 'modification') else None, DmodE_object)
+    generate_all_mods_folder = len(modification_codes) > 1
+    
+    if generate_all_mods_folder:
+        logger.info("Generate volcano plots for all modifications combined")
+        for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
+            if args.chrom == "":
+                logger.info("Volcano plots")
+                fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                    "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
                 )
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
+                    )
+            else:
+                fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                    args.chrom, DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+                )
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
+                    )
+
+    logger.info("Generate volcano plots for individual modifications")
+    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
+        for mod_code in modification_codes:
+            #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
+            moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
+            mod_code = moddict_formatted[mod_code]
+            print("DEBUG: Generating volcano plots for modification type:", mod_code)
+            if args.chrom == "":
+                fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                    "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                )
+
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_transcripts_in_one_volcano_plot_{mod_code}.png", dpi=500
+                    )
+            else:
+                fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+                    args.chrom, DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                )
+                if args.output_folder != "":
+                    os.makedirs(args.output_folder, exist_ok=True)
+                    os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.png", dpi=500
+                    )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
         reference_level = comparison.split("_VS_")[0]
@@ -1478,8 +1565,6 @@ def metagene_plot(args):
     else:
         logger.error("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
-    
-    ##### CALCULATE METAGENE COVERAGE #####
         
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     logger.info("Preparation of gene body analysis")

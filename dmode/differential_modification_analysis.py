@@ -813,7 +813,7 @@ def diff_gene_mod_cond_extract_significant_genes(
 
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
 
-def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float):
+def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
     """
     Generate multi-panel volcano plots showing differential modification across chromosomes.
     
@@ -855,6 +855,11 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
     The plot helps visualize both statistical significance and biological relevance
     of modification changes across the genome.
     """
+
+    #filter data_analyzed by modtype if provided
+    if modtype is not None:
+        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+
     # Define the number (X) of plots to create
     # Plots will then be shown in X rows * 4
     number_of_chromosomes = len(Chr_names)
@@ -931,7 +936,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
 
 
     
-def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
+def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
     """
     Generate a single volcano plot for one chromosome or all chromosomes combined.
     
@@ -974,6 +979,11 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
     """
+
+    #filter data_analyzed by modtype if provided
+    if modtype is not None:
+        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+
     fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
     ax = ax1
     if chr != "":
@@ -1378,7 +1388,7 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
 
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
     
-def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float):
+def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
     """
     Generate a single volcano plot for one chromosome or all chromosomes combined.
     
@@ -1421,6 +1431,10 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
     """
+    #filter data_analyzed by modtype if provided
+    if modtype is not None:
+        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+
     fig, ax1 = plt.subplots(1, 1, figsize=(8, 10))
     ax = ax1
     if chr != "":
