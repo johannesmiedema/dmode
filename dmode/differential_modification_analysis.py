@@ -1522,7 +1522,9 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         for _, row in top_sig.iterrows():
             color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
             pos_parts = str(row['positions']).split(':')
-            label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+            # Extract transcript ID (before "|") for cleaner labels
+            chrom_clean = pos_parts[0].split('|')[0] if '|' in pos_parts[0] else pos_parts[0]
+            label = f"{chrom_clean}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
             ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
                     fontsize=6, color=color, ha='center', va='bottom')
 
