@@ -91,11 +91,11 @@ def _generate_report_if_possible(output_folder: str):
             parent_folder = output_folder
         
         report_path = generate_html_report(parent_folder)
-        print(f"\n✓ HTML report generated: {report_path}")
-        print(f"  Open in browser: file://{os.path.abspath(report_path)}\n")
+        logger.info(f"\n✓ HTML report generated: {report_path}")
+        logger.info(f"  Open in browser: file://{os.path.abspath(report_path)}\n")
     except Exception as e:
         # Non-fatal: just print a warning
-        print(f"\nNote: Could not generate HTML report: {e}\n")
+        logger.warning(f"\nNote: Could not generate HTML report: {e}\n")
 
 def get_modification_codes(modification_types, dmode_object):
     """
@@ -187,7 +187,7 @@ def filter_dmode_data_by_modification(dmode_object, modification_codes):
                 filtered_df = df[df['modified base code'].isin(modification_codes)]
                 dmode_object.diff_transcript_mod_dataframe_condition_dict[condition][sample] = filtered_df
     
-    print(f"Filtered data to include only modification types: {modification_codes}")
+    logger.info(f"Filtered data to include only modification types: {modification_codes}")
 
 ### Functions for gene based differential modification analysis between conditions ###
 
@@ -289,8 +289,6 @@ def diff_gene_mod_fundamental_analysis(args):
         logger.error("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
-
-
 
 
 def differential_gene_modification_condition_comparison(args):
@@ -560,9 +558,9 @@ def diff_transcript_mod_fundamental_analysis(args):
 
         logger.info("Metadata\n")
         for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
-            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+            logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
 
-          # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
@@ -582,10 +580,9 @@ def diff_transcript_mod_fundamental_analysis(args):
 
         logger.info("Metadata\n")
         for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
-            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
-    
-    
-          # Filter data by specified modification types if provided
+            logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
+
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
@@ -601,11 +598,6 @@ def diff_transcript_mod_fundamental_analysis(args):
     else:
         raise ValueError("You must provide a tab separated metadata sheet or a list with the data filepaths and conditions to run the analysis!")
     return DmodE_object
-
-
-
-
-
 
 
 def differential_transcript_modification_condition_comparison(args):
@@ -862,13 +854,9 @@ def initialize_gene_expression_analysis(args):
     
     logger.info("Metadata")
     for data_file,condition,sample in zip(DmodE_object.diff_gene_exp_data_files,DmodE_object.diff_gene_exp_conditions,DmodE_object.diff_gene_exp_samplenames):
-        print(f"\n###\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n###\n")
+        logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}")
         
     return DmodE_object, counts_df, condition_dict
-
-
-
-
 
 
 ### Functions for differential gene expression analysis between conditions ###
@@ -963,7 +951,7 @@ def differential_gene_expression_analysis(args):
 
     # Check if at least 2 samples per condition are provided, if not raise ValueError
     conditions_check = dict((x,list(condition_dict.values()).count(x)) for x in set(list(condition_dict.values())))
-    print(conditions_check)
+    logger.info(f"Samples per condition: {conditions_check}")
     for condition in conditions_check.keys():
         if conditions_check[condition] < 2:
             raise ValueError(f"At least 2 samples per condition are required for differential gene expression analysis! Condition '{condition}' has only {conditions_check[condition]} sample.")
@@ -1152,7 +1140,7 @@ def differential_transcript_expression_analysis(args):
 
     # Check if at least 2 samples per condition are provided, if not raise ValueError
     conditions_check = dict((x,list(condition_dict.values()).count(x)) for x in set(list(condition_dict.values())))
-    print(conditions_check)
+    logger.info(f"Samples per condition: {conditions_check}")
     for condition in conditions_check.keys():
         if conditions_check[condition] < 2:
             raise ValueError(f"At least 2 samples per condition are required for differential transcript expression analysis! Condition '{condition}' has only {conditions_check[condition]} sample.")
@@ -1347,7 +1335,7 @@ def gene_basic_statistics(args):
                 modification_of_split = BASE_MODIFICATION_TYPE_DICT[database_split[0]]
                 database_path_split = database_split[1]
                 rmbase_database[modification_of_split] = database_path_split
-            print(rmbase_database)
+            logger.info(f"RMBase database: {rmbase_database}")
             barplot_intersections_database(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
     
     # Generate HTML report
@@ -1445,9 +1433,9 @@ def transcript_basic_statistics(args):
 
         logger.info("Metadata\n")
         for data_file,condition,sample in zip(DmodE_object.basic_transcript_mod_data_files,DmodE_object.basic_transcript_mod_conditions,DmodE_object.basic_transcript_mod_samplenames):
-            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+            logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
 
-          # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
@@ -1465,9 +1453,9 @@ def transcript_basic_statistics(args):
 
         logger.info("Metadata\n")
         for data_file,condition,sample in zip(DmodE_object.basic_transcript_mod_data_files,DmodE_object.basic_transcript_mod_conditions,DmodE_object.basic_transcript_mod_samplenames):
-            print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
-    
-          # Filter data by specified modification types if provided
+            logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
+
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
@@ -1713,7 +1701,7 @@ def initialize_gene_expression_and_modification_analysis(args):
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-          # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
@@ -1724,21 +1712,21 @@ def initialize_gene_expression_and_modification_analysis(args):
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
-        #Continue with differential modification analysis and extraction
-        diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+            # Continue with differential modification analysis and extraction
+            diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-            # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)     
 
@@ -1749,7 +1737,7 @@ def initialize_gene_expression_and_modification_analysis(args):
         logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
     logger.info("Metadata gene expression\n")
     for data_file,condition,sample in zip(DmodE_object.diff_gene_exp_data_files,DmodE_object.diff_gene_exp_conditions,DmodE_object.diff_gene_exp_samplenames):
-        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
     return DmodE_object, counts_df, condition_dict
 
 
@@ -2120,45 +2108,45 @@ def initialize_transcript_expression_and_modification_analysis(args):
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(metadata = args.metadata_count_file,reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.transcript_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-          # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
-        #Continue with differential modification analysis and extraction
+        # Continue with differential modification analysis and extraction
         diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_transcript_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.transcript_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
-            # Filter data by specified modification types if provided
+        # Filter data by specified modification types if provided
         if hasattr(args, 'modification') and args.modification:
             modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
                 else:
-                    print(f"Warning: Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
+                    logger.warning(f"Unknown modification type '{mod_type}'. Available types: {list(BASE_MODIFICATION_TYPE_DICT.keys())}")
             if modification_codes:
-                filter_dmode_data_by_modification(DmodE_object, modification_codes)     
+                filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
-            #Continue with differential modification analysis and extraction
+            # Continue with differential modification analysis and extraction
             diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     logger.info("Metadata for transcript modification\n")
     for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):
-        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
         
     logger.info("Metadata for transcript expression\n")
     for data_file,condition,sample in zip(DmodE_object.diff_transcript_exp_data_files,DmodE_object.diff_transcript_exp_conditions, DmodE_object.diff_transcript_exp_samplenames):
-        print(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
+        logger.info(f"File: {data_file}\\nCondition: {condition}\\nSample: {sample}\\n")
     
 
     return DmodE_object, counts_df, condition_dict
@@ -2391,7 +2379,6 @@ def transcript_expression_and_modification_analysis(args):
                 logger.info("Top 50 transcripts with most number of dignificant differential modification sites")
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="transcriptome")
             except ValueError:
-                print("Top 50 transcripts plot could not be calculated from the data.")
                 logger.error("Top 50 transcripts plot could not be calculated from the data.")
                 pass
         # Generate HTML report
@@ -3158,9 +3145,8 @@ def main():
     # Parse and run
     args = parser.parse_args()
     
+    logger.info(f"Output folder: {args.output_folder}")
     
-
-    print(args.output_folder)
     if args.output_folder == "":
         if os.path.exists("./dmode_progress.log"):
             with open("./dmode_progress.log", "w") as file:
@@ -3181,5 +3167,3 @@ def main():
         logger.setLevel("INFO")        
         
     args.func(args)
-    
-    

@@ -89,12 +89,7 @@ def generate_UMAP_plot(
     embedding_df = pd.DataFrame(embedding, columns=["UMAP1", "UMAP2"])
     umap_df = pd.concat([embedding_df, Y], axis=1)
 
-    # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
-
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -207,11 +202,7 @@ def generate_PCA_Plot(
     components_df = pd.DataFrame(components, columns=["PC1", "PC2"])
     pca_df = pd.concat([components_df, Y], axis=1)
 
-        # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -298,11 +289,7 @@ def generate_modsite_barplot(
     modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)   
     # Ensure subfolder for this modification exists in 'statistics'
     # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
-
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -373,12 +360,7 @@ def generate_modification_distribution_plot(
             sample_dict[sample] = sample_df_formatted
 
     # Overlay densities for all samples, no histogram
-    # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
-
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -461,11 +443,7 @@ def generate_modification_violin_plot(
             violin_data.append({"Sample": sample, "Condition": condition, "Modification Level": value})
     violin_df = pd.DataFrame(violin_data)
 
-    # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -577,10 +555,7 @@ def generate_sample_to_sample_correlation_plot(
     
     # Ensure subfolder for this modification exists in 'statistics'
         # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    if operational_level == "gene":
-        stats_folder = os.path.join(output_folder, "statistics_gene")
-    elif operational_level == "transcript":
-        stats_folder = os.path.join(output_folder, "statistics_transcript")
+    stats_folder = output_folder
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -697,7 +672,7 @@ def barplot_intersections_database(
     intersection_df["Condition"] = intersection_df["Sample"].map(meta_dict)
 
     # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "statistics")
+    stats_folder = os.path.join(output_folder, "gene_basic_statistics")
     modification_name = base_modification_type_dict[modification_code]
     mod_folder = os.path.join(stats_folder, modification_name)
     os.makedirs(mod_folder, exist_ok=True)
@@ -760,4 +735,3 @@ def barplot_intersections_database(
         dpi=300,
         bbox_inches="tight"
     )
-    
