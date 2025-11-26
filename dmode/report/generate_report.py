@@ -3,6 +3,22 @@ import glob
 import pandas as pd
 from datetime import datetime
 
+# Known RNA modification folder names mapped to display labels
+MODIFICATION_SECTIONS = {
+    'm6a': 'm6A',
+    'am': 'Am',
+    'ino': 'Ino',
+    'pseu': 'pseU',
+    'um': 'Um',
+    'gm': 'Gm',
+    'cm': 'Cm',
+    'm5c': 'm5C',
+    'all_modifications': 'All Modifications'
+}
+
+# Analyses that should not be split by modification folders
+NON_MODIFICATION_ANALYSES = {'diff_gene_expression', 'diff_transcript_expression'}
+
 def _sanitize_id(s: str) -> str:
     """Sanitize string for use as HTML ID."""
     return ''.join(c if c.isalnum() or c in ('_', '-') else '_' for c in s)
@@ -36,6 +52,14 @@ def _get_plot_title(filename: str) -> str:
     
     # Fallback: convert underscores to spaces and title case
     return name.replace('_', ' ').title()
+
+def _detect_modification_section(path_parts):
+    """Return display label if any folder matches a known modification."""
+    for part in reversed(path_parts):
+        key = part.lower()
+        if key in MODIFICATION_SECTIONS:
+            return MODIFICATION_SECTIONS[key]
+    return None
 
 def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.html') -> str:
     """
@@ -76,6 +100,7 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
     
     # Track seen images to avoid duplicates
     seen_images = set()
+    seen_image_bases = set()
     
     # Known intermediate folders and skip folders
     intermediate_folders = {'statistics_gene', 'statistics_transcript'}
@@ -88,6 +113,12 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
         if img_path in seen_images:
             continue
         seen_images.add(img_path)
+
+        # Skip alternate formats of the same plot (e.g., PNG + SVG)
+        image_base = os.path.splitext(img_path)[0]
+        if image_base in seen_image_bases:
+            continue
+        seen_image_bases.add(image_base)
         
         rel_path = os.path.relpath(img_path, output_dir)
         parts = rel_path.split(os.sep)
@@ -96,21 +127,23 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
         if any(part in skip_folders for part in parts[:-1]):
             continue
         
-        # Extract analysis type, subsection (modification or comparison), and validate
+        # Extract analysis type and candidate subsection (comparison folder or inferred)
         analysis_type = None
         subsection = None
+        context_section = None
+        context_from_intermediate = False
         
         if len(parts) >= 4:
-            # Case: analysis_type/intermediate/modification_or_comparison/file.png
             analysis_type = parts[0]
             if parts[1] in intermediate_folders:
-                subsection = parts[2]
+                context_section = parts[2]
+                context_from_intermediate = True
+            else:
+                context_section = parts[1]
         elif len(parts) >= 3:
-            # Case: analysis_type/modification_or_comparison/file.png
             analysis_type = parts[0]
-            subsection = parts[1]
+            context_section = parts[1]
         elif len(parts) == 2:
-            # Case: analysis_type/file.png - try to extract from filename
             analysis_type = parts[0]
             filename = os.path.basename(img_path)
             for ext in ['.png', '.svg']:
@@ -120,9 +153,23 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
                         potential_sub = base.split('_')[-1]
                         if (len(potential_sub) < 20 and 
                             potential_sub.lower() not in exclude_suffixes):
-                            subsection = potential_sub
+                            context_section = potential_sub
                             break
         
+        folder_hierarchy = parts[1:-1] if len(parts) > 2 else []
+        mod_section = None
+        if analysis_type and analysis_type not in NON_MODIFICATION_ANALYSES and folder_hierarchy:
+            mod_section = _detect_modification_section(folder_hierarchy)
+
+        if mod_section:
+            if (context_section and not context_from_intermediate and
+                    context_section.lower() != mod_section.lower()):
+                subsection = f"{context_section} / {mod_section}"
+            else:
+                subsection = mod_section
+        else:
+            subsection = context_section
+
         # Skip if subsection is in skip_folders
         if subsection and subsection in skip_folders:
             continue

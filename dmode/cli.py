@@ -1702,8 +1702,8 @@ def initialize_gene_expression_and_modification_analysis(args):
         DmodE_object.gene_mod_preprocess_data(metadata=args.metadata_modkit_file, reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
         # Filter data by specified modification types if provided
+        modification_codes = []
         if hasattr(args, 'modification') and args.modification:
-            modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
@@ -1712,16 +1712,16 @@ def initialize_gene_expression_and_modification_analysis(args):
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
-            # Continue with differential modification analysis and extraction
-            diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        # Continue with differential modification analysis and extraction
+        diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     elif has_data_files:
         counts_df, condition_dict = DmodE_object.diff_gene_exp_preprocess_data(data_files = args.data_count_files, conditions = args.conditions, samplenames = args.samplenames, reference_levels= args.reference_levels, output_folder = args.output_folder)
         DmodE_object.gene_mod_preprocess_data(data_files=args.data_mod_bed_files,conditions=args.conditions,samplenames=args.samplenames,reference_levels=args.reference_levels,coverage_filter=args.minimum_coverage, mod_freq_filter=args.minimum_mod_frequency)
 
         # Filter data by specified modification types if provided
+        modification_codes = []
         if hasattr(args, 'modification') and args.modification:
-            modification_codes = []
             for mod_type in args.modification:
                 if mod_type in BASE_MODIFICATION_TYPE_DICT:
                     modification_codes.append(BASE_MODIFICATION_TYPE_DICT[mod_type])
@@ -1730,8 +1730,8 @@ def initialize_gene_expression_and_modification_analysis(args):
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)     
 
-            #Continue with differential modification analysis and extraction
-            diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        #Continue with differential modification analysis and extraction
+        diff_gene_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
     logger.info("Metadata gene modification\n")
     for data_file, condition, sample in zip(DmodE_object.diff_gene_mod_data_files,DmodE_object.diff_gene_mod_conditions, DmodE_object.diff_gene_mod_samplenames):
         logger.info(f"\nFile: {data_file}\nCondition: {condition}\nSample: {sample}\n")
