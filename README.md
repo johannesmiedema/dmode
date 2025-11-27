@@ -1,6 +1,6 @@
-# DModE – Differential Modification Explorer
+# DModE – Differential Modification and Expression analysis
 
-> A batteries-included Python package and CLI for differential RNA/DNA modification and expression analyses.
+> A Python package and CLI for differential RNA/DNA modification and expression analyses.
 
 ## Table of contents
 - [Overview](#overview)
@@ -16,7 +16,7 @@
 - [License](#license)
 
 ## Overview
-DModE (Differential Modification Explorer) bundles preprocessing, statistical testing, and visualization for long-read RNA/DNA modification studies. It consumes per-sample Modkit BED tables (or already merged count matrices), annotates them with GTF features, performs differential analyses with `pydeseq2` + custom statistics, and ships a CLI that mirrors the full workflow. Every run can optionally generate a single, navigable HTML report covering plots, tables, and comparisons.
+DModE (Differential Modification and Expression analysis) bundles preprocessing, statistical testing, and visualization for long-read RNA/DNA modification studies. It requires per-sample Modkit BED tables, count matrices, annotates them with GTF features, performs differential analyses with `pydeseq2` + custom statistics, and ships a CLI that mirrors the full workflow. Every run can optionally generate a single, navigable HTML report covering plots, tables, and comparisons.
 
 ## Key features
 - Gene- and transcript-level basic QC: PCA/UMAP, violin & bar plots, RMBase intersections, metagene profiles.
