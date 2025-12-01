@@ -1568,10 +1568,10 @@ def metagene_plot(args):
                 pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
             )
             samplenames = [str(i) for i in samplenames]
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id=args.gene_id, output_folder=args.output_folder)
             
         else:
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id="", output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id=args.gene_id, output_folder=args.output_folder)
 
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -2401,8 +2401,7 @@ def main():
                                                     This function performs exploratory analyses on differential gene modification data.
                                                     It identifies all modification types across samples, generates PCA, UMAP,
                                                     barplots, violin plots, and genome-wide modification distributions. Optionally,
-                                                    it compares detected sites to known RNA modification databases and computes
-                                                    metagene coverage profiles.
+                                                    it compares detected sites to known RNA modification databases.
 
                                                     Input can be provided via metadata files or direct file lists. Results are
                                                     saved to the specified output folder.
@@ -2525,19 +2524,14 @@ def main():
         default=[]
     )
     optional_metagene_plot.add_argument(
-        "--chromosome","-x",dest="chrom",type=str,
         help="Provide a chromosome of interest occuring in your dataset.",
         default=""
     )
     optional_metagene_plot.add_argument(
-        "--coverage_filter","-f",dest="minimum_coverage",type=int,
-        help="Define a minimum coverage",
-        default=20
-    )
-    optional_metagene_plot.add_argument(
-        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
-        help="Define a minimum modification frequency",
-        default=10
+
+        "--p_value_correction","-v",dest="pvalue_correction",type=str,
+        help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
+        default="SLIM",
     )
     optional_metagene_plot.add_argument(
         "--metagene_min_coverage", dest="metagene_min_coverage",nargs="+",type=str, 
