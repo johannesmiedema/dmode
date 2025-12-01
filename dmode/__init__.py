@@ -1,3 +1,14 @@
+from .lib.diff_gene_expression import differential_gene_expression_analysis
+from .lib.diff_gene_expression_and_modification import gene_expression_and_modification_analysis
+from .lib.diff_gene_modification import differential_gene_modification_condition_comparison
+from .lib.diff_transcript_expression import differential_transcript_expression_analysis
+from .lib.diff_transcript_modification import differential_transcript_modification_condition_comparison
+from .lib.diff_transcript_expression_and_modification import transcript_expression_and_modification_analysis
+from .lib.gene_basic_statistics import gene_basic_statistics
+from .lib.metagene_plot import metagene_plot
+from .lib.transcript_basic_statistics import transcript_basic_statistics
+
+
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -53,3 +64,8 @@ from dmode.differential_expression_and_modification_analysis import (
     plot_top50_genes_with_most_number_of_significant_modifications)
 from dmode.utility import convert_bed_to_df, gtf_to_df
 from dmode.dmode import DmodE
+
+
+__all__ = [differential_gene_expression_analysis, gene_expression_and_modification_analysis, differential_gene_modification_condition_comparison, 
+           differential_transcript_expression_analysis, differential_transcript_modification_condition_comparison, transcript_expression_and_modification_analysis,
+           gene_basic_statistics, metagene_plot, transcript_basic_statistics]
