@@ -2524,10 +2524,6 @@ def main():
         default=[]
     )
     optional_metagene_plot.add_argument(
-        help="Provide a chromosome of interest occuring in your dataset.",
-        default=""
-    )
-    optional_metagene_plot.add_argument(
 
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
