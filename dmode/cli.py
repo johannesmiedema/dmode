@@ -2524,7 +2524,6 @@ def main():
         default=[]
     )
     optional_metagene_plot.add_argument(
-
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
@@ -2539,10 +2538,28 @@ def main():
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
     ) 
+    optional_metagene_plot.add_argument(
+        "--coverage_filter","-f",dest="minimum_coverage",type=int,
+        help="Define a minimum coverage",
+        default=20
+    )
+    
+    optional_metagene_plot.add_argument(
+        "--frequency_filter","-q",dest="minimum_mod_frequency",type=int,
+        help="Define a minimum modification frequency",
+        default=10
+    )
+    
+    optional_metagene_plot.add_argument(
+        "--gene_id","-x",dest="gene_id",type=str,
+        help="Provide a gene id of interest for gene specific metagene plot",
+        default=""
+    )
+    
     optional_metagene_plot.set_defaults(func=metagene_plot)
 
 
-
+    
 
 
     ### Argument parser for basic statistics at transcript level ###
