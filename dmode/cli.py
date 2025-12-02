@@ -85,12 +85,10 @@ def _generate_report_if_possible(output_folder: str):
     """
     try:
         from dmode.report.generate_report import generate_html_report
-        # Get the parent folder (where all analyses are stored)
-        parent_folder = os.path.dirname(output_folder)
-        if not parent_folder or parent_folder == output_folder:
-            parent_folder = output_folder
-        
-        report_path = generate_html_report(parent_folder)
+        analysis_folder = os.path.abspath(output_folder)
+        parent_folder = os.path.dirname(analysis_folder)
+        report_root = parent_folder if parent_folder and parent_folder != analysis_folder else analysis_folder
+        report_path = generate_html_report(report_root)
         logger.info(f"\n✓ HTML report generated: {report_path}")
         logger.info(f"  Open in browser: file://{os.path.abspath(report_path)}\n")
     except Exception as e:

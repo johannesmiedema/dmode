@@ -1,5 +1,7 @@
 import os
 import glob
+import base64
+import mimetypes
 import pandas as pd
 from datetime import datetime
 
@@ -60,6 +62,30 @@ def _detect_modification_section(path_parts):
         if key in MODIFICATION_SECTIONS:
             return MODIFICATION_SECTIONS[key]
     return None
+
+def _image_to_data_uri(image_path: str) -> str | None:
+    """Read an image file and return a data URI string."""
+    mime_type, _ = mimetypes.guess_type(image_path)
+    if not mime_type:
+        ext = os.path.splitext(image_path)[1].lower()
+        if ext == '.svg':
+            mime_type = 'image/svg+xml'
+        else:
+            mime_type = 'application/octet-stream'
+
+    try:
+        if mime_type == 'image/svg+xml':
+            with open(image_path, 'r', encoding='utf-8') as fh:
+                raw = fh.read().encode('utf-8')
+        else:
+            with open(image_path, 'rb') as fh:
+                raw = fh.read()
+    except OSError:
+        return None
+
+    b64 = base64.b64encode(raw).decode('ascii')
+    return f'data:{mime_type};base64,{b64}'
+
 
 def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.html') -> str:
     """
@@ -185,10 +211,15 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
             if subsection not in analyses[analysis_type]:
                 analyses[analysis_type][subsection] = []
             
+            data_uri = _image_to_data_uri(img_path)
+            if not data_uri:
+                continue
+
             analyses[analysis_type][subsection].append({
                 'path': rel_path,
                 'title': _get_plot_title(os.path.basename(img_path)),
-                'filename': os.path.basename(img_path)
+                'filename': os.path.basename(img_path),
+                'data_uri': data_uri
             })
     
     # Sort analyses and subsections
@@ -292,9 +323,8 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
             for plot in analyses[analysis][subsection]:
                 html_parts.append('<div class="plot-card">')
                 html_parts.append(f'<h5 class="mb-3">{plot["title"]}</h5>')
-                html_parts.append(f'<a href="{plot["path"]}" target="_blank">')
-                html_parts.append(f'<img src="{plot["path"]}" alt="{plot["title"]}" loading="lazy">')
-                html_parts.append('</a>')
+                html_parts.append(f'<img src="{plot["data_uri"]}" alt="{plot["title"]}" loading="lazy">')
+                html_parts.append(f'<p class="text-muted small mt-2 mb-0">{plot["filename"]}</p>')
                 html_parts.append('</div>')
             
             html_parts.append('</div>')
