@@ -2,6 +2,7 @@ import os
 import glob
 import base64
 import mimetypes
+import html
 import pandas as pd
 from datetime import datetime
 
@@ -254,7 +255,7 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
     html_parts.append('.analysis-section { margin-top: 2rem; padding-top: 2rem; border-top: 2px solid #dee2e6; }')
     html_parts.append('.analysis-section:first-child { border-top: none; padding-top: 0; }')
     html_parts.append('.plot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }')
-    html_parts.append('.plot-card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }')
+    html_parts.append('.plot-card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: zoom-in; }')
     html_parts.append('.plot-card img { max-width: 100%; height: auto; border-radius: 4px; cursor: pointer; transition: transform 0.2s; }')
     html_parts.append('.plot-card img:hover { transform: scale(1.02); }')
     html_parts.append('.back-btn { position: fixed; bottom: 2rem; right: 2rem; z-index: 1000; }')
@@ -321,10 +322,18 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
             html_parts.append('<div class="plot-grid">')
             
             for plot in analyses[analysis][subsection]:
-                html_parts.append('<div class="plot-card">')
+                escaped_title = html.escape(plot["title"], quote=True)
+                escaped_filename = html.escape(plot["filename"], quote=True)
+                html_parts.append(
+                    f'<div class="plot-card" role="button" tabindex="0" '
+                    f'data-plot-title="{escaped_title}" '
+                    f'data-plot-src="{plot["data_uri"]}" '
+                    'onclick="openPlotModalFromElement(this)" '
+                    'onkeypress="if(event.key===\'Enter\') openPlotModalFromElement(this)">'
+                )
                 html_parts.append(f'<h5 class="mb-3">{plot["title"]}</h5>')
-                html_parts.append(f'<img src="{plot["data_uri"]}" alt="{plot["title"]}" loading="lazy">')
-                html_parts.append(f'<p class="text-muted small mt-2 mb-0">{plot["filename"]}</p>')
+                html_parts.append(f'<img src="{plot["data_uri"]}" alt="{escaped_title}" loading="lazy">')
+                html_parts.append(f'<p class="text-muted small mt-2 mb-0">{escaped_filename}</p>')
                 html_parts.append('</div>')
             
             html_parts.append('</div>')
@@ -334,6 +343,25 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
     
     html_parts.append('</div>')
     
+    # Modal for zoomed plots
+    html_parts.append('<div class="modal fade" id="plotModal" tabindex="-1" aria-labelledby="plotModalLabel" aria-hidden="true">')
+    html_parts.append('<div class="modal-dialog modal-xl modal-dialog-centered">')
+    html_parts.append('<div class="modal-content">')
+    html_parts.append('<div class="modal-header">')
+    html_parts.append('<h5 class="modal-title" id="plotModalLabel">Plot Preview</h5>')
+    html_parts.append('<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>')
+    html_parts.append('</div>')
+    html_parts.append('<div class="modal-body">')
+    html_parts.append('<img id="modalPlotImage" src="" alt="Plot" style="width: 100%; height: auto;">')
+    html_parts.append('</div>')
+    html_parts.append('<div class="modal-footer">')
+    html_parts.append('<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>')
+    html_parts.append('<button type="button" class="btn btn-primary" onclick="openPlotInNewTab()">Open in New Tab</button>')
+    html_parts.append('</div>')
+    html_parts.append('</div>')
+    html_parts.append('</div>')
+    html_parts.append('</div>')
+
     # Back to top button
     html_parts.append('<button class="btn btn-primary back-btn" onclick="window.scrollTo({top: 0, behavior: \'smooth\'})">↑ Top</button>')
     
@@ -345,6 +373,8 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
     # Scripts
     html_parts.append('<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>')
     html_parts.append('<script>')
+    html_parts.append('let currentPlotDataUri = null;')
+    html_parts.append('const plotModal = new bootstrap.Modal(document.getElementById("plotModal"));')
     html_parts.append('function showAnalysis(analysisId) {')
     html_parts.append('  document.getElementById("home-page").style.display = "none";')
     html_parts.append('  document.querySelectorAll(".modification-page").forEach(p => p.style.display = "none");')
@@ -355,6 +385,20 @@ def generate_html_report(output_dir: str, report_filename: str = 'dmode_report.h
     html_parts.append('  document.querySelectorAll(".modification-page").forEach(p => p.style.display = "none");')
     html_parts.append('  document.getElementById("home-page").style.display = "block";')
     html_parts.append('  window.scrollTo({top: 0, behavior: "smooth"});')
+    html_parts.append('}')
+    html_parts.append('function openPlotModalFromElement(card) {')
+    html_parts.append('  const title = card.getAttribute("data-plot-title") || "Plot Preview";')
+    html_parts.append('  const src = card.getAttribute("data-plot-src");')
+    html_parts.append('  if (!src) { return; }')
+    html_parts.append('  currentPlotDataUri = src;')
+    html_parts.append('  document.getElementById("plotModalLabel").textContent = title;')
+    html_parts.append('  const img = document.getElementById("modalPlotImage");')
+    html_parts.append('  img.src = src;')
+    html_parts.append('  img.alt = title;')
+    html_parts.append('  plotModal.show();')
+    html_parts.append('}')
+    html_parts.append('function openPlotInNewTab() {')
+    html_parts.append('  if (currentPlotDataUri) { window.open(currentPlotDataUri, "_blank"); }')
     html_parts.append('}')
     html_parts.append('</script>')
     html_parts.append('</body></html>')
