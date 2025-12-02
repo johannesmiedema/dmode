@@ -25,6 +25,13 @@ def get_condition_palette(conditions):
     return palette
 
 
+def move_legend_if_exists(ax, *args, **kwargs):
+    """Safely reposition the legend only if the axis currently has one."""
+    if ax.get_legend() is None:
+        return
+    sns.move_legend(ax, *args, **kwargs)
+
+
 def generate_UMAP_plot(
     processed_dataframes: dict,
     modification_code: str,
@@ -100,7 +107,7 @@ def generate_UMAP_plot(
         data=umap_df, x="UMAP1", y="UMAP2", hue=categories,
         palette=palette, s=100, edgecolor="black", linewidth=0.7, alpha=0.9, marker="o"
     )
-    sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
+    move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("UMAP1", fontsize=16)
     ax.set_ylabel("UMAP2", fontsize=16)
     ax.set_aspect("equal", adjustable="datalim")
@@ -213,7 +220,7 @@ def generate_PCA_Plot(
         data=pca_df, x="PC1", y="PC2", hue=categories,
         palette=palette, s=100, edgecolor="black", linewidth=0.7, alpha=0.9, marker="o"
     )
-    sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
+    move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel(f"PC1 ({explained_var[0]:.1f}% var)", fontsize=16)
     ax.set_ylabel(f"PC2 ({explained_var[1]:.1f}% var)", fontsize=16)
     ax.set_aspect("equal", adjustable="datalim")
@@ -305,7 +312,7 @@ def generate_modsite_barplot(
             data=modsite_df, x="Sample", y="Num_Modification_Sites", hue="Condition",
             palette=palette, edgecolor="black", linewidth=0.7
         )
-    sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
+    move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel("Number of Modification Sites", fontsize=16)
     # ax.grid(False)  # No grid
@@ -689,7 +696,7 @@ def barplot_intersections_database(
             data=intersection_df, x="Sample", y="Num_Intersecting_Sites", hue="Condition",
             palette=palette, edgecolor="black", linewidth=0.7
         )
-    sns.move_legend(ax, "upper left", bbox_to_anchor=(1, 1))
+    move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel("Number of Intersecting Sites with RMBase", fontsize=16)
     ax.spines['top'].set_visible(False)
@@ -717,7 +724,7 @@ def barplot_intersections_database(
             data=intersection_df, x="Sample", y="Proportion_Intersecting", hue="Condition",
             palette=palette, edgecolor="black", linewidth=0.7
         )
-    sns.move_legend(ax2, "upper left", bbox_to_anchor=(1, 1))
+    move_legend_if_exists(ax2, "upper left", bbox_to_anchor=(1, 1))
     ax2.set_xlabel("Sample", fontsize=16)
     ax2.set_ylabel("Proportion of Intersecting Sites with RMBase", fontsize=16)
     ax2.spines['top'].set_visible(False)

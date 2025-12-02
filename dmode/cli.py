@@ -1299,25 +1299,22 @@ def gene_basic_statistics(args):
 
     logger.info("Calculate basic statistics")
 
-    # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
-    at_least_2_per_con = True
-    for condition in DmodE_object.basic_gene_mod_dataframe_condition_dict.keys():
-        if len(DmodE_object.basic_gene_mod_dataframe_condition_dict[condition].values()) == 1:
-            at_least_2_per_con = False    
-            logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
-            break
-
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
         moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
         mod = moddict_formatted[possible_mod_code]
         #Only create UMAP and PCA if there are at least 2 samples per condition
-        if at_least_2_per_con:
+        try:
             logger.info(f"PCA for {mod}")
             generate_PCA_Plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate PCA plot for modification {mod} due to error: {e}")
+        try:
             logger.info(f"UMAP for {mod}")
             generate_UMAP_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate UMAP plot for modification {mod} due to error: {e}")
         logger.info(f"Barplot modification sites for {mod}")
         generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Plot modification probablity distribution for {mod}")
