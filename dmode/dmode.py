@@ -1,6 +1,11 @@
+import logging
+
 import pandas as pd
+from tqdm import tqdm
 from dmode.differential_expression_analysis import (merge_single_sample_feature_count_tables,
                                                     merge_single_sample_salmon_count_tables)
+
+logger = logging.getLogger(__name__)
 
 class DmodE:
     """
@@ -134,12 +139,12 @@ class DmodE:
                         comparisons.append((ref_level, cond_level))
             setattr(self, f'{prefix}comparisons', comparisons)
 
-        # Read all files
-        all_dataframes = {
-            fp:pd.read_csv(fp, delimiter="\t", header=None) for fp in data_files_attr
-        }
-  
-        for df in all_dataframes.values():
+        # Read all files with progress feedback
+        all_dataframes = {}
+        bed_desc = "Preprocessing gene modification BED files"
+        for fp in tqdm(data_files_attr, desc=bed_desc, unit="file"):
+            logger.info(f"Preprocessing BED file: {fp}")
+            df = pd.read_csv(fp, delimiter="\t", header=None)
             df.columns = [
                 "chrom",
                 "start position",
@@ -160,6 +165,7 @@ class DmodE:
                 "Ndiff",
                 "Nnocall",
             ]
+            all_dataframes[fp] = df
         dataframe_condition_dict = {}
         for idx, (df_Data, condition, sample) in enumerate(
             zip(all_dataframes, conditions_attr, samplenames_attr)
@@ -278,12 +284,12 @@ class DmodE:
                         comparisons.append((ref_level, cond_level))
             setattr(self, f'{prefix}comparisons', comparisons)
 
-        # Read all files
-        all_dataframes = {
-            fp:pd.read_csv(fp, delimiter="\t", header=None) for fp in data_files_attr
-        }
-  
-        for df in all_dataframes.values():
+        # Read all files with progress feedback
+        all_dataframes = {}
+        bed_desc = "Preprocessing transcript modification BED files"
+        for fp in tqdm(data_files_attr, desc=bed_desc, unit="file"):
+            logger.info(f"Preprocessing BED file: {fp}")
+            df = pd.read_csv(fp, delimiter="\t", header=None)
             df.columns = [
                 "chrom",
                 "start position",
@@ -304,6 +310,7 @@ class DmodE:
                 "Ndiff",
                 "Nnocall",
             ]
+            all_dataframes[fp] = df
         dataframe_condition_dict = {}
         for idx, (df_Data, condition, sample) in enumerate(
             zip(all_dataframes, conditions_attr, samplenames_attr)
