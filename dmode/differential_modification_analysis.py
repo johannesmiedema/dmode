@@ -12,6 +12,74 @@ from tqdm import tqdm
 from dmode.dmode import DmodE
 import math
 import warnings
+from typing import Optional
+
+
+def _compose_volcano_label(row, fallback_label, identifier_groups):
+    """Return fallback label augmented with first available identifier set."""
+    for fields in identifier_groups:
+        values = []
+        for field in fields:
+            if field in row.index and pd.notna(row[field]):
+                text_value = str(row[field]).strip()
+                if text_value:
+                    if text_value not in values:
+                        values.append(text_value)
+        if values:
+            identifier = " / ".join(values)
+            return f"{identifier} ({fallback_label})"
+    return fallback_label
+
+
+def _collapse_annotation_values(values):
+    """Collapse annotation values while keeping order and removing empties."""
+    cleaned = [str(val).strip() for val in values if pd.notna(val) and str(val).strip()]
+    if not cleaned:
+        return np.nan
+    unique_ordered = list(dict.fromkeys(cleaned))
+    return "; ".join(unique_ordered)
+
+
+def _merge_annotation_columns(
+    data_df: pd.DataFrame,
+    annotation_df: Optional[pd.DataFrame],
+    key_column: str = "positions",
+    value_columns: Optional[list] = None,
+):
+    """Merge aggregated annotation columns into plotting dataframe."""
+    if annotation_df is None or annotation_df.empty:
+        return data_df
+    if key_column not in data_df.columns or key_column not in annotation_df.columns:
+        return data_df
+    if value_columns is None:
+        value_columns = [col for col in annotation_df.columns if col != key_column]
+    available_values = [col for col in value_columns if col in annotation_df.columns]
+    if not available_values:
+        return data_df
+
+    subset_cols = [key_column] + available_values
+    aggregated = (
+        annotation_df[subset_cols]
+        .groupby(key_column, dropna=False)
+        .agg({col: _collapse_annotation_values for col in available_values})
+        .reset_index()
+    )
+
+    rename_map = {}
+    for col in available_values:
+        rename_map[col] = f"{col}__annot" if col in data_df.columns else col
+    aggregated = aggregated.rename(columns=rename_map)
+
+    merged_df = data_df.copy()
+    merged_df = merged_df.merge(aggregated, on=key_column, how="left")
+
+    for col in available_values:
+        annot_col = rename_map[col]
+        if col in data_df.columns:
+            merged_df[col] = merged_df[col].combine_first(merged_df[annot_col])
+            merged_df.drop(columns=annot_col, inplace=True)
+
+    return merged_df
 
 def logReg(
     dmode_obj,
@@ -813,7 +881,13 @@ def diff_gene_mod_cond_extract_significant_genes(
 
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
 
-def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
+def diff_gene_mod_cond_generate_volcano_plots(
+    Chr_names: list,
+    Data_analyzed: pd.DataFrame,
+    alpha: float,
+    modtype: str = None,
+    annotation_df: Optional[pd.DataFrame] = None,
+):
     """
     Generate multi-panel volcano plots showing differential modification across chromosomes.
     
@@ -834,6 +908,9 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
         - 'positions': genomic position identifiers
     alpha : float
         Significance threshold for adjusted p-values (e.g., 0.05).
+    annotation_df : pandas.DataFrame, optional
+        Optional annotation table containing a `positions` column along with
+        identifier columns (e.g., `gene_name`, `gene_id`) used to enrich labels.
         
     Returns
     -------
@@ -851,6 +928,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
     - Vertical lines at ±4% modification difference
     - X-axis range: -100% to +100%
     - Scientific styling with minimal decorations
+    - Top hits annotated with gene identifiers (chr:start:strand) when available
     
     The plot helps visualize both statistical significance and biological relevance
     of modification changes across the genome.
@@ -858,8 +936,30 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
     import seaborn as sns
     
     #filter data_analyzed by modtype if provided
-    if modtype is not None:
-        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = Data_analyzed if modtype is None else Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = working_df.copy()
+
+    if "positions" in working_df.columns:
+        print(
+            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
+            + working_df["positions"].head().to_string(index=False)
+        )
+    else:
+        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
+    if "positions" in working_df.columns:
+        print(
+            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
+            + working_df["positions"].head().to_string(index=False)
+        )
+    else:
+        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
+
+    working_df = _merge_annotation_columns(
+        working_df,
+        annotation_df,
+        key_column="positions",
+        value_columns=["gene_name", "gene_id"],
+    )
 
     # Define the number (X) of plots to create
     # Plots will then be shown in X rows * 4
@@ -882,7 +982,7 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
 
     for i in range(number_of_chromosomes):
         ax = axes[i]
-        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == Chr_names[i]]
+        final_analysis_df = working_df[working_df["chrom"] == Chr_names[i]]
 
         # Create masks
         blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
@@ -919,7 +1019,14 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
             for _, row in top_sig.iterrows():
                 color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
                 pos_parts = str(row['positions']).split(':')
-                label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+                strand_token = row['strand'] if 'strand' in row.index and pd.notna(row['strand']) else (pos_parts[3] if len(pos_parts) >= 4 else None)
+                if len(pos_parts) >= 2:
+                    base_label = f"{pos_parts[0]}:{pos_parts[1]}"
+                    if strand_token:
+                        base_label = f"{base_label}:{strand_token}"
+                else:
+                    base_label = str(row['positions'])
+                label = _compose_volcano_label(row, base_label, [["gene_name"], ["gene_id"]])
                 ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
                         fontsize=6, color=color, ha='center', va='bottom')
 
@@ -954,7 +1061,13 @@ def diff_gene_mod_cond_generate_volcano_plots(Chr_names:list, Data_analyzed:pd.D
 
 
     
-def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
+def diff_gene_mod_cond_generate_volcano_plot_single_chr(
+    chr: str,
+    Data_analyzed: pd.DataFrame,
+    alpha: float,
+    modtype: str = None,
+    annotation_df: Optional[pd.DataFrame] = None,
+):
     """
     Generate a single volcano plot for one chromosome or all chromosomes combined.
     
@@ -974,6 +1087,9 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
         - 'positions': genomic position identifiers
     alpha : float
         Significance threshold for adjusted p-values (e.g., 0.05).
+    annotation_df : pandas.DataFrame, optional
+        Optional annotation table with `positions` and identifier columns used to
+        enrich point labels.
         
     Returns
     -------
@@ -992,7 +1108,7 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
         - Vertical at ±4% modification difference
     - X-axis range: -100% to +100%
     - Clean, publication-quality appearance
-    - Top 10 most significant positions are annotated
+    - Top 10 most significant positions are annotated with gene identifiers (chr:start:strand) when available
     
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
@@ -1000,17 +1116,51 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
     import seaborn as sns
     
     #filter data_analyzed by modtype if provided
-    if modtype is not None:
-        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = Data_analyzed if modtype is None else Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = working_df.copy()
+
+    if "positions" in working_df.columns:
+        print(
+            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
+            + working_df["positions"].head().to_string(index=False)
+        )
+    else:
+        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
+
+    working_df = _merge_annotation_columns(
+        working_df,
+        annotation_df,
+        key_column="positions",
+        value_columns=["gene_name", "gene_id"],
+    )
 
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
     fig, ax = plt.subplots(1, 1, figsize=(10, 8), facecolor="white")
     
     if chr != "":
-        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
+        final_analysis_df = working_df[working_df["chrom"] == chr]
     else:
-        final_analysis_df = Data_analyzed
+        final_analysis_df = working_df
+
+    def _compose_label_no_paren(row, fallback_label, identifier_groups):
+        """Return identifier:first_available + fallback, joined with ':' instead of parentheses.
+
+        Also trims pipe-delimited tokens to their first segment to avoid verbose headers.
+        """
+        for fields in identifier_groups:
+            values = []
+            for field in fields:
+                if field in row.index and pd.notna(row[field]):
+                    text_value = str(row[field]).strip()
+                    if text_value:
+                        cleaned = text_value.split("|")[0]
+                        if cleaned not in values:
+                            values.append(cleaned)
+            if values:
+                identifier = " / ".join(values)
+                return f"{identifier}:{fallback_label}"
+        return fallback_label
     
     # Create masks
     blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
@@ -1051,7 +1201,14 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:p
         
         for _, row in top_sig.iterrows():
             pos_parts = str(row['positions']).split(':')
-            label = f"{pos_parts[0]}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+            strand_token = row['strand'] if 'strand' in row.index and pd.notna(row['strand']) else (pos_parts[3] if len(pos_parts) >= 4 else None)
+            if len(pos_parts) >= 2:
+                base_label = f"{pos_parts[0]}:{pos_parts[1]}"
+                if strand_token:
+                    base_label = f"{base_label}:{strand_token}"
+            else:
+                base_label = str(row['positions'])
+            label = _compose_volcano_label(row, base_label, [["gene_name"], ["gene_id"]])
             ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
                     fontsize=6, color='black', ha='center', va='bottom')
     # Decorations - scientific style
@@ -1157,11 +1314,15 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         outer_join_df = outer_join_df.fillna(value = 0)
         sorted_columns = sorted(list(outer_join_df.columns))
         outer_join_df = outer_join_df[sorted_columns]
-        position_list = []
+        transcript_positions = []
         for entry in outer_join_df["position_token"]:
             chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=entry,base_modification_type_dict=base_modification_type_dict)
-            position_list.append(positions)
-        outer_join_df["positions"] = position_list
+            if "|" in chrom:
+                transcript_id_token, chrom_clean = chrom.split("|", 1)
+                transcript_positions.append(f"{transcript_id_token}|{chrom_clean}:{start}:{end}:{strand}:{mod_type}")
+            else:
+                transcript_positions.append(f"{chrom}:{start}:{end}:{strand}:{mod_type}")
+        outer_join_df["positions"] = transcript_positions
         
         intersection_lists = []
         for df_element in reference_dfs + condition_dfs:
@@ -1209,7 +1370,21 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
                     ref_level=ref_level,
                     cond_level=cond_level,
                 )
-                test_results["positions"] = position_token
+                chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=position_token,base_modification_type_dict=base_modification_type_dict)
+                if "|" in chrom:
+                    transcript_id_token, chrom_clean = chrom.split("|", 1)
+                    composed_position = f"{transcript_id_token}|{chrom_clean}:{start}:{end}:{strand}:{mod_type}"
+                else:
+                    transcript_id_token = ""
+                    chrom_clean = chrom
+                    composed_position = f"{chrom_clean}:{start}:{end}:{strand}:{mod_type}"
+
+                test_results["chrom"] = chrom
+                test_results["start"] = start
+                test_results["end"] = end
+                test_results["strand"] = strand
+                test_results["mod_type"] = mod_type
+                test_results["positions"] = composed_position
             else:
                 counts_modified = []
                 counts_unmodified = []
@@ -1240,15 +1415,21 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
                     ref_level=ref_level,
                     cond_level=cond_level
                 )
-                test_results["positions"] = position_token
+                chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=position_token,base_modification_type_dict=base_modification_type_dict)
+                if "|" in chrom:
+                    transcript_id_token, chrom_clean = chrom.split("|", 1)
+                    composed_position = f"{transcript_id_token}|{chrom_clean}:{start}:{end}:{strand}:{mod_type}"
+                else:
+                    transcript_id_token = ""
+                    chrom_clean = chrom
+                    composed_position = f"{chrom_clean}:{start}:{end}:{strand}:{mod_type}"
 
-            chrom, start, end, strand, mod_type, positions = position_token_conversion(position_token=position_token,base_modification_type_dict=base_modification_type_dict)
-            test_results["chrom"] = chrom
-            test_results["start"] = start
-            test_results["end"] = end
-            test_results["strand"] = strand
-            test_results["mod_type"] = mod_type
-            test_results["positions"] = positions
+                test_results["chrom"] = chrom
+                test_results["start"] = start
+                test_results["end"] = end
+                test_results["strand"] = strand
+                test_results["mod_type"] = mod_type
+                test_results["positions"] = composed_position
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
         if correction_method == "SLIM":
@@ -1422,7 +1603,13 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
 
 # //////// Generate a volcano plot for mod. differetial expression and for each chromosome ////
     
-def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_analyzed:pd.DataFrame,alpha:float, modtype:str=None):
+def diff_transcript_mod_cond_generate_volcano_plot_single_chr(
+    chr: str,
+    Data_analyzed: pd.DataFrame,
+    alpha: float,
+    modtype: str = None,
+    annotation_df: Optional[pd.DataFrame] = None,
+):
     """
     Generate a single volcano plot for one chromosome or all transcripts combined.
     
@@ -1442,6 +1629,10 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         - 'positions': genomic position identifiers
     alpha : float
         Significance threshold for adjusted p-values (e.g., 0.05).
+    annotation_df : pandas.DataFrame, optional
+        Optional annotation table containing `positions` plus identifier columns
+        such as `transcript_name`, `transcript_id`, or `gene_name` for
+        annotating significant hits.
         
     Returns
     -------
@@ -1460,7 +1651,7 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         - Vertical at ±4% modification difference
     - X-axis range: -100% to +100%
     - Clean, publication-quality appearance
-    - Top 10 most significant positions are annotated
+        - Top 10 most significant positions are annotated with transcript names (fallback to IDs) when available
     
     This function is useful for detailed examination of individual chromosomes
     or creating publication-quality figures of specific genomic regions.
@@ -1468,17 +1659,121 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
     import seaborn as sns
     
     #filter data_analyzed by modtype if provided
-    if modtype is not None:
-        Data_analyzed = Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = Data_analyzed if modtype is None else Data_analyzed[Data_analyzed["mod_type"] == modtype]
+    working_df = working_df.copy()
+    # Derive transcript_id from the chrom token (e.g. "ENST0001|chr1") so labels can use it
+    if "transcript_id" not in working_df.columns and "chrom" in working_df.columns:
+        working_df["transcript_id"] = working_df["chrom"].apply(
+            lambda v: str(v).split("|")[0] if pd.notna(v) else np.nan
+        )
+    if "positions" not in working_df.columns:
+        required_cols = {"chrom", "start", "end", "strand", "mod_type"}
+        if required_cols.issubset(working_df.columns):
+            working_df["positions"] = (
+                working_df["chrom"].astype(str)
+                + ":"
+                + working_df["start"].astype(str)
+                + ":"
+                + working_df["end"].astype(str)
+                + ":"
+                + working_df["strand"].astype(str)
+                + ":"
+                + working_df["mod_type"].astype(str)
+            )
+            print("[DEBUG] Reconstructed missing positions column for volcano dataframe.")
+        else:
+            missing = required_cols.difference(working_df.columns)
+            print(
+                "[DEBUG] Volcano dataframe lacks a 'positions' column and cannot reconstruct it. Missing: "
+                + ", ".join(sorted(missing))
+            )
+    if "positions" in working_df.columns:
+        print(
+            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
+            + working_df["positions"].head().to_string(index=False)
+        )
+    else:
+        print("[DEBUG] Volcano dataframe still missing 'positions' column before merge.")
+    working_df = _merge_annotation_columns(
+        working_df,
+        annotation_df,
+        key_column="positions",
+        value_columns=["transcript_name", "transcript_id", "gene_name", "gene_id"],
+    )
+
+    # Fill missing transcript_name from transcript_id mapping if provided in annotation_df
+    if (
+        annotation_df is not None
+        and not annotation_df.empty
+        and "transcript_id" in annotation_df.columns
+        and "transcript_name" in annotation_df.columns
+    ):
+        id_to_name = (
+            annotation_df.dropna(subset=["transcript_id", "transcript_name"])
+            .drop_duplicates(subset=["transcript_id"])
+            .set_index("transcript_id")["transcript_name"]
+        )
+        working_df["transcript_name"] = working_df["transcript_name"].combine_first(
+            working_df["transcript_id"].map(id_to_name)
+        )
+
+    if annotation_df is not None and not annotation_df.empty:
+        annot_debug_cols = [
+            col
+            for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
+            if col in annotation_df.columns
+        ]
+        if annot_debug_cols:
+            print(
+                "[DEBUG] Volcano annotation sample (input rows):\n"
+                + annotation_df[annot_debug_cols]
+                .head()
+                .to_string(index=False)
+            )
+        merged_debug = (
+            working_df[working_df["transcript_name"].notna()]
+            if "transcript_name" in working_df.columns
+            else pd.DataFrame()
+        )
+        if not merged_debug.empty:
+            merged_cols = [
+                col
+                for col in ["positions", "transcript_name", "gene_name", "transcript_id"]
+                if col in merged_debug.columns
+            ]
+            if merged_cols:
+                print(
+                    "[DEBUG] Volcano data after merge (first 5 annotated rows):\n"
+                    + merged_debug[merged_cols]
+                    .head()
+                    .to_string(index=False)
+                )
+        else:
+            print("[DEBUG] No transcript_name values attached to volcano dataframe yet.")
 
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
     fig, ax = plt.subplots(1, 1, figsize=(10, 8), facecolor="white")
     
     if chr != "":
-        final_analysis_df = Data_analyzed[Data_analyzed["chrom"] == chr]
+        final_analysis_df = working_df[working_df["chrom"] == chr]
     else:
-        final_analysis_df = Data_analyzed
+        final_analysis_df = working_df
+
+    def _compose_label_no_paren(row, fallback_label, identifier_groups):
+        """Return identifier:first_available + fallback, joined with ':' instead of parentheses."""
+        for fields in identifier_groups:
+            values = []
+            for field in fields:
+                if field in row.index and pd.notna(row[field]):
+                    text_value = str(row[field]).strip()
+                    if text_value:
+                        if text_value not in values:
+                            values.append(text_value)
+            if values:
+                identifier = " / ".join(values)
+                return f"{identifier}:{fallback_label}"
+        return fallback_label
     
     # Create masks
     blue_mask = (final_analysis_df['mod_freq_diff'] <= -4) & (final_analysis_df['padj'] < alpha)
@@ -1519,9 +1814,17 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(chr:str, Data_anal
         
         for _, row in top_sig.iterrows():
             pos_parts = str(row['positions']).split(':')
-            # Extract transcript ID (before "|") for cleaner labels
-            chrom_clean = pos_parts[0].split('|')[0] if '|' in pos_parts[0] else pos_parts[0]
-            label = f"{chrom_clean}:{pos_parts[1]}" if len(pos_parts) >= 2 else str(row['positions'])
+            chrom_token = pos_parts[0] if len(pos_parts) >= 1 else str(row['positions'])
+            chrom_parts = chrom_token.split('|')
+            chrom_clean = chrom_parts[-1] if chrom_parts else chrom_token
+            # use the first coordinate after the header as the position for brevity
+            coord_token = pos_parts[1] if len(pos_parts) >= 2 else pos_parts[-1] if pos_parts else ""
+            base_label = f"{chrom_clean}:{coord_token}" if coord_token else chrom_clean
+            label = _compose_label_no_paren(
+                row,
+                base_label,
+                [["transcript_name"], ["gene_name"], ["transcript_id"], ["gene_id"]],
+            )
             ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
                     fontsize=6, color='black', ha='center', va='bottom')
 

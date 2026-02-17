@@ -57,6 +57,8 @@ from dmode.base_stats import (generate_PCA_Plot,
 
 from dmode.metagene_plot import (prepare_gene_body_coverage,
                                  metagene_body_coverage)
+from dmode.QC import (generate_numberofreads_barplot
+)
 
 from dmode.differential_expression_and_modification_analysis import (
     gene_expression_vs_modification_differcence_scatterplot,

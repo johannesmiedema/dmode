@@ -197,7 +197,7 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     deseq_dataset, norm_counts = prepare_deseq_dataset(counts_df, condition_dict)
     deseq_stats = DeseqStats(
     deseq_dataset,
-    contrast=["condition", ref_level, first_level],
+    contrast=["condition", first_level, ref_level],
     alpha=alpha,
     cooks_filter=True,
     independent_filter=True,
@@ -211,8 +211,8 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
         #deseq_stats.padj
     deseq_stats.summary()
     result_df = deseq_stats.results_df
-    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
-        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
+    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
     gtf_df = gtf_to_df(gtf_file)
     if operational_level == "genome":
         gtf_df = gtf_df[gtf_df["feature"] == "gene"]
@@ -220,9 +220,9 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     elif operational_level == "transcriptome":
         gtf_df = gtf_df[gtf_df["feature"] == "transcript"]
         result_df = result_df.merge(gtf_df, left_index=True, right_on="transcript_id", how="inner")
-    output_file = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_diff_expression_results.tsv")
+    output_file = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_results.tsv")
     result_df.to_csv(output_file, sep="\t")
-    output_file2 = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}_diff_expression_normalized_counts.tsv")
+    output_file2 = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_normalized_counts.tsv")
     norm_counts.to_csv(output_file2,sep="\t")
     return result_df
 
@@ -340,9 +340,9 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     
     plt.tight_layout()
     
-    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
-        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
+    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
     fig.savefig(f"{output_name}_volcano.svg", format="svg")
     fig.savefig(f"{output_name}_volcano.png", format="png")
     return fig
@@ -389,10 +389,10 @@ def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_thresho
     ax.axhline(-lfc_threshold, color='blue', linestyle='--')
     ax.set_xlabel('Log2 Mean Expression')
     ax.set_ylabel('Log2 Fold Change')
-    ax.set_title(f"{ref_level} vs {first_level}")
-    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
-        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
+    ax.set_title(f"{first_level} vs {ref_level}")
+    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
     fig.savefig(f"{output_name}_MAplot.svg", format="svg")
     fig.savefig(f"{output_name}_MAplot.png", format="png")
     return fig
@@ -448,12 +448,19 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
         if list(significant_genes) == []:
             print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
+    # Abort early if we still have no candidates to plot
+    if len(significant_genes) == 0:
+        print("Skipping heatmap: no genes/transcripts available after filtering.")
+        return None
     reference_samples = [sample for sample, condition in condition_dict.items() if condition == ref_level]
     first_level_samples = [sample for sample, condition in condition_dict.items() if condition == first_level]
     relevant_samples = reference_samples + first_level_samples
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True)
     counts_df_filtered = pd.DataFrame(counts_df_temp[relevant_samples])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
+    if counts_df_filtered.empty:
+        print("Skipping heatmap: filtered count matrix is empty.")
+        return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
         counts_df_filtered.set_index("gene_name", inplace=True, drop=True)
@@ -464,9 +471,29 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
         counts_df_filtered.drop(columns="transcript_id", inplace=True)
     # Normalize counts for better visualization
     normalized_counts = np.log2(counts_df_filtered + 1)
+    # Guard against all-zero variance rows and columns (would create NaNs during clustering)
     top_ids = normalized_counts.var(axis=1).nlargest(50).index
     normalized_counts = normalized_counts.loc[top_ids]
     normalized_counts.columns = counts_df_filtered.columns
+    # Drop columns with zero variance to avoid division-by-zero in seaborn standardization
+    zero_var_cols = normalized_counts.var(axis=0)
+    zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
+    if zero_var_cols:
+        print(f"Skipping heatmap columns with zero variance: {zero_var_cols}")
+        normalized_counts = normalized_counts.drop(columns=zero_var_cols)
+    # Drop rows that are now constant or empty
+    zero_var_rows = normalized_counts.var(axis=1)
+    zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
+    if zero_var_rows:
+        print(f"Dropping rows with zero variance: {zero_var_rows}")
+        normalized_counts = normalized_counts.drop(index=zero_var_rows)
+    # Final sanity checks before plotting
+    if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
+        print("Skipping heatmap: insufficient non-constant data for clustering.")
+        return None
+    if not np.isfinite(normalized_counts.values).all():
+        print("Skipping heatmap: non-finite values detected after preprocessing.")
+        return None
     
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
@@ -474,10 +501,14 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
     #fig, ax = plt.subplots(figsize=(12, 10))
-    fig = sns.clustermap(normalized_counts, xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
-    if not os.path.exists(os.path.join(output_folder,f"{ref_level}_VS_{first_level}")):
-        os.makedirs(os.path.join(output_folder,f"{ref_level}_VS_{first_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{ref_level}_VS_{first_level}",f"{ref_level}_VS_{first_level}_{operational_level}")
+    try:
+        fig = sns.clustermap(normalized_counts, xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
+    except ValueError as exc:
+        print(f"Skipping heatmap: clustering failed with error: {exc}")
+        return None
+    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
     fig.savefig(f"{output_name}_heatmap.svg", format="svg")
     fig.savefig(f"{output_name}_heatmap.png", format="png")
     return fig
@@ -529,9 +560,15 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
         if list(significant_genes) == []:
             print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
+    if len(significant_genes) == 0:
+        print("Skipping heatmap: no genes/transcripts available after filtering.")
+        return None
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True)
     counts_df_filtered = pd.DataFrame(counts_df_temp[list(condition_dict.keys())])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
+    if counts_df_filtered.empty:
+        print("Skipping heatmap: filtered count matrix is empty.")
+        return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
         counts_df_filtered.set_index("gene_name", inplace=True,drop=True)
@@ -545,12 +582,32 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     top_ids = normalized_counts.var(axis=1).nlargest(50).index
     normalized_counts = normalized_counts.loc[top_ids]
     normalized_counts.columns = counts_df_filtered.columns
+    zero_var_cols = normalized_counts.var(axis=0)
+    zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
+    if zero_var_cols:
+        print(f"Skipping heatmap columns with zero variance: {zero_var_cols}")
+        normalized_counts = normalized_counts.drop(columns=zero_var_cols)
+    zero_var_rows = normalized_counts.var(axis=1)
+    zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
+    if zero_var_rows:
+        print(f"Dropping rows with zero variance: {zero_var_rows}")
+        normalized_counts = normalized_counts.drop(index=zero_var_rows)
+    if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
+        print("Skipping heatmap: insufficient non-constant data for clustering.")
+        return None
+    if not np.isfinite(normalized_counts.values).all():
+        print("Skipping heatmap: non-finite values detected after preprocessing.")
+        return None
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
     condition_colors = {condition: idx for idx, condition in enumerate(set(condition_dict.values()))}
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
-    fig = sns.clustermap(normalized_counts,xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
+    try:
+        fig = sns.clustermap(normalized_counts,xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
+    except ValueError as exc:
+        print(f"Skipping heatmap: clustering failed with error: {exc}")
+        return None
     if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
         os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
     output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")

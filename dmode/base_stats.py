@@ -570,12 +570,39 @@ def generate_sample_to_sample_correlation_plot(
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 12, "ytick.labelsize": 12})
     
+    # Prepare condition colors for rows/columns and add legend
+    categories = [meta_dict[sample] for sample in correlation_matrix.index]
+    condition_palette = get_condition_palette(categories)
+    # Map each sample to its condition color (list aligned with matrix index order)
+    row_colors = [condition_palette[meta_dict[sample]] for sample in correlation_matrix.index]
+
     # Catch warnings during plotting
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fig = sns.clustermap(correlation_matrix, annot=True, fmt=".2f", cmap='coolwarm',
-                            figsize=(10, 8), linewidths=0.5, cbar_kws={"shrink": 0.8},
-                            dendrogram_ratio=0.15, cbar_pos=(0.02, 0.83, 0.03, 0.15))
+        fig = sns.clustermap(
+            correlation_matrix,
+            annot=True,
+            fmt=".2f",
+            cmap='coolwarm',
+            figsize=(10, 8),
+            linewidths=0.5,
+            cbar_kws={"shrink": 0.8},
+            dendrogram_ratio=0.15,
+            cbar_pos=(0.02, 0.83, 0.03, 0.15),
+            row_colors=row_colors,
+            col_colors=row_colors
+        )
+
+    # Add a legend for condition colors next to the heatmap
+    from matplotlib.patches import Patch
+    # Preserve the palette order when creating legend entries
+    legend_handles = [Patch(facecolor=condition_palette[cond], label=cond) for cond in condition_palette.keys()]
+    try:
+        ax = fig.ax_heatmap
+        ax.legend(handles=legend_handles, title="Condition", bbox_to_anchor=(1.02, 1), loc='upper left', fontsize=10)
+    except Exception:
+        # If fig layout differs, attach legend to the figure as a fallback
+        fig.fig.legend(handles=legend_handles, title="Condition", bbox_to_anchor=(0.98, 0.9), loc='center left', fontsize=10)
     
     fig.fig.suptitle(f'Sample-to-Sample Correlation ({modification_name})', fontsize=18, y=1.02)
     

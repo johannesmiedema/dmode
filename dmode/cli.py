@@ -1,13 +1,9 @@
 import logging
+import os
+import numpy as np
 import sys
+import pandas as pd
 from dmode import (
-    np,
-    pd,
-    plt,
-    os,
-    ttest_ind,
-    fisher_exact,
-    hypergeom,
     log,
     exp,
     isinf,
@@ -53,7 +49,8 @@ from dmode import (
     expression_modification_correlation_scatterplot,
     plot_top50_genes_with_most_number_of_significant_modifications,
     prepare_gene_body_coverage,
-    metagene_body_coverage
+    metagene_body_coverage,
+    generate_numberofreads_barplot
 )
 
 ### Initialize logger
@@ -376,6 +373,12 @@ def differential_gene_modification_condition_comparison(args):
     # Check how many modification types are present
     modification_codes = get_modification_codes(args.modification if hasattr(args, 'modification') else None, DmodE_object)
     generate_all_mods_folder = len(modification_codes) > 1
+    comparison_annotations = _prepare_gene_annotation_lookup(
+        DmodE_object,
+        args.gtf_file,
+        args.alpha,
+        args.output_folder,
+    )
 
     if generate_all_mods_folder:
         logger.info("Generate volcano plots for all modifications combined")
@@ -383,12 +386,16 @@ def differential_gene_modification_condition_comparison(args):
             if args.chrom == "":
                 logger.info("Volcano plots")
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                    "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
+                    "",
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 fig2 = diff_gene_mod_cond_generate_volcano_plots(
                     DmodE_object.diff_gene_mod_chr_names,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
 
                 if args.output_folder != "":
@@ -402,7 +409,10 @@ def differential_gene_modification_condition_comparison(args):
                     )
             else:
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                    args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha
+                    args.chrom,
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
                     os.makedirs(args.output_folder, exist_ok=True)
@@ -419,13 +429,18 @@ def differential_gene_modification_condition_comparison(args):
             mod_code = moddict_formatted[mod_code]
             if args.chrom == "":
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                    "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                    "",
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    modtype=mod_code,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 fig2 = diff_gene_mod_cond_generate_volcano_plots(
                     DmodE_object.diff_gene_mod_chr_names,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
-                    modtype=mod_code
+                    modtype=mod_code,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
 
                 if args.output_folder != "":
@@ -439,7 +454,11 @@ def differential_gene_modification_condition_comparison(args):
                     )
             else:
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                    args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                    args.chrom,
+                    DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    modtype=mod_code,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
                     os.makedirs(args.output_folder, exist_ok=True)
@@ -469,23 +488,6 @@ def differential_gene_modification_condition_comparison(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    logger.info("Associate gene ids to significant differentially modified positions")
-    logger.info(f"Chosen GTF filepath: {args.gtf_file}")
-    gtf_df = gtf_to_df(args.gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
-    for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
-        diff_gene_mod_cond_extract_significant_genes(
-            dmode_obj=DmodE_object,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=args.alpha,
-            genes_only=True,
-            output_folder=args.output_folder,
-        )
-    
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
     logger.info("Done")
@@ -684,6 +686,12 @@ def differential_transcript_modification_condition_comparison(args):
     # Check how many modification types are present
     modification_codes = get_modification_codes(args.modification if hasattr(args, 'modification') else None, DmodE_object)
     generate_all_mods_folder = len(modification_codes) > 1
+    comparison_annotations = _prepare_transcript_annotation_lookup(
+        DmodE_object,
+        args.gtf_file,
+        args.alpha,
+        args.output_folder,
+    )
     
     if generate_all_mods_folder:
         logger.info("Generate volcano plots for all modifications combined")
@@ -691,7 +699,10 @@ def differential_transcript_modification_condition_comparison(args):
             if args.chrom == "":
                 logger.info("Volcano plots")
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                    "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+                    "",
+                    DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
                     os.makedirs(args.output_folder, exist_ok=True)
@@ -701,7 +712,10 @@ def differential_transcript_modification_condition_comparison(args):
                     )
             else:
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                    args.chrom, DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha
+                    args.chrom,
+                    DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
                     os.makedirs(args.output_folder, exist_ok=True)
@@ -718,7 +732,11 @@ def differential_transcript_modification_condition_comparison(args):
             mod_code = moddict_formatted[mod_code]
             if args.chrom == "":
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                    "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                    "",
+                    DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    modtype=mod_code,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
 
                 if args.output_folder != "":
@@ -729,7 +747,11 @@ def differential_transcript_modification_condition_comparison(args):
                     )
             else:
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                    args.chrom, DmodE_object.diff_transcript_mod_comparisons_dict[comparison], alpha=args.alpha, modtype=mod_code
+                    args.chrom,
+                    DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
+                    alpha=args.alpha,
+                    modtype=mod_code,
+                    annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
                     os.makedirs(args.output_folder, exist_ok=True)
@@ -759,23 +781,6 @@ def differential_transcript_modification_condition_comparison(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    logger.info("Associate gene ids to significant differentially modified positions")
-    logger.info(f"Chosen GTF filepath: {args.gtf_file}")
-    gtf_df = gtf_to_df(args.gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
-        diff_transcript_mod_cond_extract_significant_transcripts(
-            dmode_obj=DmodE_object,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=args.alpha,
-            genes_only=True,
-            output_folder=args.output_folder,
-        )
-    
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
     logger.info("Done")
@@ -1855,17 +1860,27 @@ def gene_expression_and_modification_analysis(args):
         if len(DmodE_object.diff_gene_mod_dataframe_condition_dict[condition].values()) == 1:
             raise ValueError(f"You must provide at least 2 samples per condition to run the differential gene expression analysis! Condition '{condition}' has only 1 sample.")
     
+    comparison_annotations = _prepare_gene_annotation_lookup(
+        DmodE_object,
+        args.gtf_file,
+        args.alpha_modification,
+        args.output_folder,
+    )
 
     logger.info("Volcano plot differential gene modification")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         if args.chrom == "":
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha_modification
+                "",
+                DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                alpha=args.alpha_modification,
+                annotation_df=comparison_annotations.get(comparison),
             )
             fig2 = diff_gene_mod_cond_generate_volcano_plots(
                 DmodE_object.diff_gene_mod_chr_names,
                 DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                 alpha=args.alpha_modification,
+                annotation_df=comparison_annotations.get(comparison),
             )
 
             if args.output_folder != "":
@@ -1879,7 +1894,10 @@ def gene_expression_and_modification_analysis(args):
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
-                args.chrom, DmodE_object.diff_gene_mod_comparisons_dict[comparison], alpha=args.alpha_modification
+                args.chrom,
+                DmodE_object.diff_gene_mod_comparisons_dict[comparison],
+                alpha=args.alpha_modification,
+                annotation_df=comparison_annotations.get(comparison),
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -1909,22 +1927,6 @@ def gene_expression_and_modification_analysis(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    logger.info("Associate gene ids to significant differentially modified positions")
-    gtf_df = gtf_to_df(args.gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
-    for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
-        diff_gene_mod_cond_extract_significant_genes(
-            dmode_obj=DmodE_object,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=args.alpha_modification,
-            genes_only=True,
-            output_folder=args.output_folder,
-        )
-    
     conditions = list([str(key) for key in DmodE_object.diff_gene_exp_conditions])
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
@@ -1982,7 +1984,128 @@ def gene_expression_and_modification_analysis(args):
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="genome")
             except ValueError:
                 logger.error("Top 50 genes plot could not be calculated from the data.")
-                pass
+
+
+def _append_positions_column(df: pd.DataFrame, chrom_column: str = "chrom") -> pd.DataFrame:
+    """Ensure a positions column exists for annotation joins."""
+    if df is None or df.empty:
+        return df
+    required_cols = {chrom_column, "start", "end", "strand", "mod_type"}
+    if not required_cols.issubset(df.columns):
+        return df
+    df = df.copy()
+    df["positions"] = (
+        df[chrom_column].astype(str)
+        + ":"
+        + df["start"].astype(str)
+        + ":"
+        + df["end"].astype(str)
+        + ":"
+        + df["strand"].astype(str)
+        + ":"
+        + df["mod_type"].astype(str)
+    )
+    return df
+
+
+def _prepare_gene_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
+    """Create per-comparison gene annotation tables for volcano labeling."""
+    annotations = {}
+    if not gtf_file:
+        logger.warning("No GTF file provided; volcano annotations will omit gene names.")
+        return annotations
+
+    logger.info("Associate gene ids to significant differentially modified positions")
+    logger.info(f"Chosen GTF filepath: {gtf_file}")
+    gtf_df = gtf_to_df(gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'gene']
+
+    for comparison_key in dmode_obj.diff_gene_mod_comparisons_dict.keys():
+        reference_level, cond_level = comparison_key.split("_VS_")
+        annotation_df = diff_gene_mod_cond_extract_significant_genes(
+            dmode_obj=dmode_obj,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=reference_level,
+            cond_level=cond_level,
+            alpha=alpha,
+            genes_only=True,
+            output_folder=output_folder,
+        )
+        annotations[comparison_key] = _append_positions_column(annotation_df)
+    return annotations
+
+
+def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
+    """Create per-comparison transcript annotation tables for volcano labeling."""
+    annotations = {}
+    if not gtf_file:
+        logger.warning("No GTF file provided; volcano annotations will omit transcript names.")
+        return annotations
+
+    logger.info("Associate transcript ids to significant differentially modified positions")
+    logger.info(f"Chosen GTF filepath: {gtf_file}")
+    gtf_df = gtf_to_df(gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'transcript']
+
+    for comparison_key in dmode_obj.diff_transcript_mod_comparisons_dict.keys():
+        reference_level, cond_level = comparison_key.split("_VS_")
+        annotation_df = diff_transcript_mod_cond_extract_significant_transcripts(
+            dmode_obj=dmode_obj,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=reference_level,
+            cond_level=cond_level,
+            alpha=alpha,
+            genes_only=True,
+            output_folder=output_folder,
+        )
+        if annotation_df is None or annotation_df.empty:
+            annotations[comparison_key] = annotation_df
+            continue
+        annotation_df = annotation_df.copy()
+        transcript_ids = annotation_df["transcript_id"].fillna("").astype(str)
+        chrom_values = annotation_df["chrom"].fillna("").astype(str)
+        combined = transcript_ids.copy()
+        mask = transcript_ids != ""
+        combined.loc[mask] = transcript_ids.loc[mask] + "|" + chrom_values.loc[mask]
+        combined.loc[~mask] = chrom_values.loc[~mask]
+        annotation_df["chrom_token"] = combined
+
+        primary_annotations = _append_positions_column(
+            annotation_df,
+            chrom_column="chrom_token",
+        )
+
+        alternate_annotations = annotation_df[mask].copy()
+        alternate_annotations = _append_positions_column(
+            alternate_annotations,
+            chrom_column="transcript_id",
+        )
+
+        chromosome_annotations = _append_positions_column(
+            annotation_df,
+            chrom_column="chrom",
+        )
+
+        merged_annotations = pd.concat(
+            [primary_annotations, alternate_annotations, chromosome_annotations],
+            ignore_index=True,
+        ).drop_duplicates(subset="positions")
+
+        debug_cols = [
+            col
+            for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
+            if col in merged_annotations.columns
+        ]
+        if debug_cols:
+            print(
+                f"[DEBUG] Transcript annotations for {comparison_key} (first 5 rows):\n"
+                + merged_annotations[debug_cols]
+                .head()
+                .to_string(index=False)
+            )
+
+        annotations[comparison_key] = merged_annotations
+    return annotations
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -2266,12 +2389,22 @@ def transcript_expression_and_modification_analysis(args):
         if len(DmodE_object.diff_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
             raise ValueError(f"You must provide at least 2 samples per condition to run the differential transcript expression analysis! Condition '{condition}' has only 1 sample.")
 
+    comparison_annotations = _prepare_transcript_annotation_lookup(
+        DmodE_object,
+        args.gtf_file,
+        args.alpha_modification,
+        args.output_folder,
+    )
+
     logger.info("Volcano plot differential transcript modification")
     for comparison in DmodE_object.diff_transcript_mod_comparisons:
         comparison_key = f"{comparison[0]}_VS_{comparison[1]}"
         if args.chrom == "":
             fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
-                "", DmodE_object.diff_transcript_mod_comparisons_dict[comparison_key], alpha=args.alpha_modification
+                "",
+                DmodE_object.diff_transcript_mod_comparisons_dict[comparison_key],
+                alpha=args.alpha_modification,
+                annotation_df=comparison_annotations.get(comparison_key),
             )
             if args.output_folder != "":
                 os.makedirs(args.output_folder, exist_ok=True)
@@ -2301,24 +2434,8 @@ def transcript_expression_and_modification_analysis(args):
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
-    logger.info("Associate gene ids to significant differentially modified positions")
-    gtf_df = gtf_to_df(args.gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
-    for comparison in DmodE_object.diff_transcript_mod_comparisons:
-        reference_level = comparison[0]
-        cond_level = comparison[1]
-        diff_transcript_mod_cond_extract_significant_transcripts(
-            dmode_obj=DmodE_object,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=args.alpha_modification,
-            genes_only=True,
-            output_folder=args.output_folder,
-        )
-
     # RUN PLOTTING FUNCTIONS FOR TRANSCRPT EXPRESSION ANALYSIS
-    
+    import numpy as np
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
@@ -2378,6 +2495,11 @@ def transcript_expression_and_modification_analysis(args):
                 pass
         # Generate HTML report
     _generate_report_if_possible(args.output_folder)
+
+
+def QC_report(args):
+    # Generate QC report including number of reads barplot
+    generate_numberofreads_barplot(args.qc_metadata_file, args.output_folder)
 
 
 def main():
@@ -2553,8 +2675,31 @@ def main():
     
     optional_metagene_plot.set_defaults(func=metagene_plot)
 
+    ### Argument parser for QC report including number of reads barplot ###
+    qc_report_parser = subparsers.add_parser(
+        "qc_report",
+        help="Generate QC report including number of reads barplot",
+        description="""
+        Generate a QC report including a barplot of the number of reads per sample.
 
-    
+        This function processes a metadata file containing sample information and
+        generates a QC report with visualizations, including a barplot showing
+        the number of reads for each sample. The report is saved to the specified
+        output folder.
+        """,
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    qc_report_parser.add_argument(
+        "--qc_metadata_file", "-q", dest="qc_metadata_file", type=str,
+        help="Path to QC metadata file.",
+        required=True
+    )
+    qc_report_parser.add_argument(
+        "--output_folder", "-o", dest="output_folder", type=str,
+        help="Path to output folder",
+        required=True
+    )
+    qc_report_parser.set_defaults(func=QC_report)
 
 
     ### Argument parser for basic statistics at transcript level ###
