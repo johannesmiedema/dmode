@@ -152,7 +152,7 @@ def differential_transcript_expression_analysis(
     for reference in np.unique(reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = alpha, output_folder = output_folder, gtf_file=gtf_file, operational_level="transcriptome") 
                 logger.info("Volcano plot")               
                 diff_exp_volcano_plot(result_df = result_df, output_folder = output_folder, pvalue_threshold = alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")

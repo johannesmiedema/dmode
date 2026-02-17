@@ -281,7 +281,7 @@ class DmodE:
             for ref_level in reference_levels:
                 for cond_level in list(set(conditions_attr)):
                     if not ref_level == cond_level:
-                        comparisons.append((ref_level, cond_level))
+                        comparisons.append((cond_level, ref_level))
             setattr(self, f'{prefix}comparisons', comparisons)
 
         # Read all files with progress feedback
@@ -374,7 +374,7 @@ class DmodE:
         for ref_level in self.diff_gene_exp_reference_levels:
             for cond_level in list(set(self.diff_gene_exp_conditions)):
                 if not ref_level == cond_level:
-                    self.diff_gene_exp_comparisons.append((ref_level, cond_level))
+                    self.diff_gene_exp_comparisons.append((cond_level, ref_level))
                 else:
                     continue
         # Read all files
@@ -413,7 +413,7 @@ class DmodE:
         for ref_level in self.diff_transcript_exp_reference_levels:
             for cond_level in list(set(self.diff_transcript_exp_conditions)):
                 if not ref_level == cond_level:
-                    self.diff_transcript_exp_comparisons.append((ref_level, cond_level))
+                    self.diff_transcript_exp_comparisons.append((cond_level, ref_level))
                 else:
                     continue
         # Folder with your files

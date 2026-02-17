@@ -154,7 +154,7 @@ def differential_gene_expression_analysis(
     for reference in np.unique(reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = alpha, output_folder = output_folder, gtf_file=gtf_file, operational_level="genome") 
                 result_df_temp = pd.DataFrame(result_df)
                 logger.info("Volcano plot")

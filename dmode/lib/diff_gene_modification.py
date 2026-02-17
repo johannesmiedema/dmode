@@ -206,8 +206,8 @@ def differential_gene_modification_condition_comparison(
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         if chrom == None:
             diff_gene_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -231,8 +231,8 @@ def differential_gene_modification_condition_comparison(
     gtf_df = gtf_to_df(gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']   
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         diff_gene_mod_cond_extract_significant_genes(
             dmode_obj=DmodE_object,
             gtf_df=pd.DataFrame(gtf_df),

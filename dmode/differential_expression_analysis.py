@@ -189,7 +189,7 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     
     Notes
     -----
-    Results are saved to '{output_folder}/{ref_level}_VS_{first_level}/' directory.
+    Results are saved to '{output_folder}/{first_level}_VS_{ref_level}/' directory.
     Two output files are generated:
     - Differential expression results table
     - Normalized count matrix

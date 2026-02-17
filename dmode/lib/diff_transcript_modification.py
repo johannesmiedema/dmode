@@ -191,8 +191,8 @@ def differential_transcript_modification_condition_comparison(
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         if chrom == None:
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -216,8 +216,8 @@ def differential_transcript_modification_condition_comparison(
     gtf_df = gtf_to_df(gtf_file)
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript'] 
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         print("DEBUG ", DmodE_object)
         diff_transcript_mod_cond_extract_significant_transcripts(
             dmode_obj=DmodE_object,

@@ -242,7 +242,7 @@ def logReg(
     if len(np.unique(treatment)) > 2:
         mod_freq_diff = modifications.max() - modifications.min()
     else:
-        mod_freq_diff = float(modifications[ref_level]) - float(modifications[cond_level])
+        mod_freq_diff = float(modifications[cond_level]) - float(modifications[ref_level])
 
     result = {"mod_freq_diff": 100 * mod_freq_diff, "pvalue": p_value, "id": id}
     for name, val in modifications.items():
@@ -562,7 +562,7 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
     Returns
     -------
     dict
-        Dictionary mapping comparison names (format: "ref_VS_cond") to 
+        Dictionary mapping comparison names (format: "cond_VS_ref") to 
         pandas DataFrames containing:
         - Genomic coordinates (chrom, start, end, strand, mod_type)
         - Statistical test results (pvalue, padj, mod_freq_diff)
@@ -591,13 +591,12 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         "19228": "Cm",
         "m": "m5C"
     }
-    for idx, (ref_level, cond_level) in enumerate(dmode_obj.diff_gene_mod_comparisons):
+    for idx, (cond_level, ref_level) in enumerate(dmode_obj.diff_gene_mod_comparisons):
         print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_gene_mod_comparisons)} ###")
-        print(f"### {ref_level} vs {cond_level} ###")
+        print(f"### {cond_level} vs {ref_level} ###")
         output_df = pd.DataFrame()
         reference_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())]
-        # combined_df = pd.merge(reference_df,condition_df,how="inner",suffixes=('_ref', '_cond'))
         
         outer_join_df = pd.DataFrame()
         for df, sample in zip(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values(),dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].keys()):
@@ -715,7 +714,7 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         if correction_method == "bh":
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
-        comparison = f"{ref_level}_VS_{cond_level}"
+        comparison = f"{cond_level}_VS_{ref_level}"
         comparisons_dict[comparison] = pd.DataFrame(output_df)
         outer_join_comparisons_dict[comparison] = outer_join_df
     dmode_obj.diff_gene_mod_comparisons_dict = comparisons_dict
@@ -769,20 +768,20 @@ def diff_gene_mod_cond_extract_significant_positions(
     - This creates a BED-like format suitable for genomic analysis tools
     """
     if chr == "":
-        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
         filtered_df = filtered_df[(filtered_df["padj"] < alpha)]
         # Create BED DataFrame
         bed_df = pd.DataFrame(
             filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
         )
         if output_folder != "":
-            comparison = f"{ref_level}_VS_{cond_level}"
+            comparison = f"{cond_level}_VS_{ref_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
         return bed_df
     else:
-        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
         filtered_df = filtered_df[
             (filtered_df["padj"] < alpha) & (filtered_df["chrom"] == chr)
         ]
@@ -791,10 +790,10 @@ def diff_gene_mod_cond_extract_significant_positions(
             filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
         )
         if output_folder != "":
-            comparison = f"{ref_level}_VS_{cond_level}"
+            comparison = f"{cond_level}_VS_{ref_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_significant_diff_gene_mod.tsv",sep="\t",index=False)
         return bed_df
 
 def diff_gene_mod_cond_extract_significant_genes(
@@ -845,7 +844,7 @@ def diff_gene_mod_cond_extract_significant_genes(
     The GTF file should contain gene annotations with gene_id and gene_name
     attributes in the standard GTF format.
     """
-    filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+    filtered_df = dmode_obj.diff_gene_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
     filtered_df = filtered_df[
         ["chrom", "start", "end", "strand", "mod_type"]
     ]
@@ -871,10 +870,10 @@ def diff_gene_mod_cond_extract_significant_genes(
     significant_genes_df = significant_genes_df[["gene_name","gene_id","chrom","start","end","strand","mod_type"]]
     #Write dataframe
     if output_folder != "":
-        comparison = f"{ref_level}_VS_{cond_level}"
+        comparison = f"{cond_level}_VS_{ref_level}"
         os.makedirs(output_folder, exist_ok=True)
         os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_gene_mod_genes.tsv",sep="\t",index=False)
+        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_diff_gene_mod_genes.tsv",sep="\t",index=False)
     return significant_genes_df
 
 
@@ -1263,7 +1262,7 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
     Returns
     -------
     dict
-        Dictionary mapping comparison names (format: "ref_VS_cond") to 
+        Dictionary mapping comparison names (format: "cond_VS_ref") to 
         pandas DataFrames containing:
         - Genomic coordinates (chrom, start, end, strand, mod_type)
         - Statistical test results (pvalue, padj, mod_freq_diff)
@@ -1292,9 +1291,9 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         "19228": "Cm",
         "m": "m5C"
     }
-    for idx, (ref_level, cond_level) in enumerate(dmode_obj.diff_transcript_mod_comparisons):
+    for idx, (cond_level, ref_level) in enumerate(dmode_obj.diff_transcript_mod_comparisons):
         print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_transcript_mod_comparisons)} ###")
-        print(f"### {ref_level} vs {cond_level} ###")
+        print(f"### {cond_level} vs {ref_level} ###")
         output_df = pd.DataFrame()
         reference_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())]
@@ -1437,8 +1436,8 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         if correction_method == "bh":
             output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
-        comparisons_dict[f"{ref_level}_VS_{cond_level}"] = pd.DataFrame(output_df)
-        outer_join_comparisons_dict[f"{ref_level}_VS_{cond_level}"] = outer_join_df
+        comparisons_dict[f"{cond_level}_VS_{ref_level}"] = pd.DataFrame(output_df)
+        outer_join_comparisons_dict[f"{cond_level}_VS_{ref_level}"] = outer_join_df
     dmode_obj.diff_transcript_mod_comparisons_dict = comparisons_dict
     dmode_obj.diff_transcript_mod_outer_join_comparisons_dict = outer_join_comparisons_dict
     if output_folder != "":
@@ -1490,20 +1489,20 @@ def diff_transcript_mod_cond_extract_significant_positions(
     - This creates a BED-like format suitable for genomic analysis tools
     """
     if chr == "":
-        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
         filtered_df = filtered_df[(filtered_df["padj"] < alpha)]
         # Create BED DataFrame
         bed_df = pd.DataFrame(
             filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
         )
         if output_folder != "":
-            comparison = f"{ref_level}_VS_{cond_level}"
+            comparison = f"{cond_level}_VS_{ref_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
         return bed_df
     else:
-        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+        filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
         filtered_df = filtered_df[
             (filtered_df["padj"] < alpha) & (filtered_df["chrom"] == chr)
         ]
@@ -1512,10 +1511,10 @@ def diff_transcript_mod_cond_extract_significant_positions(
             filtered_df, columns=["chrom", "start", "end", "strand", "mod_type"]
         )
         if output_folder != "":
-            comparison = f"{ref_level}_VS_{cond_level}"
+            comparison = f"{cond_level}_VS_{ref_level}"
             os.makedirs(output_folder, exist_ok=True)
             os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-            bed_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
+            bed_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_significant_diff_transcript_mod.tsv",sep="\t",index=False)
         return bed_df
 
 def diff_transcript_mod_cond_extract_significant_transcripts(
@@ -1566,7 +1565,7 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     The GTF file should contain gene annotations with gene_id and gene_name
     attributes in the standard GTF format.
     """
-    filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{ref_level}_VS_{cond_level}"]
+    filtered_df = dmode_obj.diff_transcript_mod_comparisons_dict[f"{cond_level}_VS_{ref_level}"]
     filtered_df = filtered_df[
         ["chrom", "start", "end", "strand", "mod_type"]
     ]
@@ -1593,10 +1592,10 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     significant_genes_df = significant_genes_df[["transcript_id","transcript_name","gene_name","gene_id","chrom","start","end","strand","mod_type"]]
     #Write dataframe
     if output_folder != "":
-        comparison = f"{ref_level}_VS_{cond_level}"
+        comparison = f"{cond_level}_VS_{ref_level}"
         os.makedirs(output_folder, exist_ok=True)
         os.makedirs(f"{output_folder}/{comparison}", exist_ok=True)
-        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{ref_level}_VS_{cond_level}_diff_transcript_mod_transcripts.tsv",sep="\t",index=False)
+        significant_genes_df.to_csv(f"{output_folder}/{comparison}/{cond_level}_VS_{ref_level}_diff_transcript_mod_transcripts.tsv",sep="\t",index=False)
     return significant_genes_df
 
 

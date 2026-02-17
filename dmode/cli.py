@@ -468,8 +468,8 @@ def differential_gene_modification_condition_comparison(args):
                     )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         if args.chrom == "":
             diff_gene_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -761,8 +761,9 @@ def differential_transcript_modification_condition_comparison(args):
                     )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+        
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         if args.chrom == "":
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -962,7 +963,7 @@ def differential_gene_expression_analysis(args):
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
                 result_df_temp = pd.DataFrame(result_df)
                 logger.info("Volcano plot")
@@ -1153,7 +1154,7 @@ def differential_transcript_expression_analysis(args):
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
                 logger.info("Volcano plot")               
                 diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
@@ -1907,8 +1908,9 @@ def gene_expression_and_modification_analysis(args):
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
-        reference_level = comparison.split("_VS_")[0]
-        cond_level = comparison.split("_VS_")[1]
+
+        cond_level = comparison.split("_VS_")[0]
+        reference_level = comparison.split("_VS_")[1]
         if args.chrom == "":
             diff_gene_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -1931,7 +1933,7 @@ def gene_expression_and_modification_analysis(args):
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha_expression, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
                 result_df_temp = pd.DataFrame(result_df)
                 logger.info("Volcano plot differential gene expression")
@@ -2021,7 +2023,7 @@ def _prepare_gene_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
     gtf_df = gtf_df[gtf_df['feature'] == 'gene']
 
     for comparison_key in dmode_obj.diff_gene_mod_comparisons_dict.keys():
-        reference_level, cond_level = comparison_key.split("_VS_")
+        cond_level,reference_level = comparison_key.split("_VS_")
         annotation_df = diff_gene_mod_cond_extract_significant_genes(
             dmode_obj=dmode_obj,
             gtf_df=pd.DataFrame(gtf_df),
@@ -2048,7 +2050,7 @@ def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_fol
     gtf_df = gtf_df[gtf_df['feature'] == 'transcript']
 
     for comparison_key in dmode_obj.diff_transcript_mod_comparisons_dict.keys():
-        reference_level, cond_level = comparison_key.split("_VS_")
+        cond_level,reference_level = comparison_key.split("_VS_")
         annotation_df = diff_transcript_mod_cond_extract_significant_transcripts(
             dmode_obj=dmode_obj,
             gtf_df=pd.DataFrame(gtf_df),
@@ -2107,10 +2109,6 @@ def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_fol
         annotations[comparison_key] = merged_annotations
     return annotations
     
-    # Generate HTML report
-    _generate_report_if_possible(args.output_folder)
-
-    logger.info("Done")
     
     
 def initialize_transcript_expression_and_modification_analysis(args):
@@ -2414,8 +2412,8 @@ def transcript_expression_and_modification_analysis(args):
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons:
-        reference_level = comparison[0]
-        cond_level = comparison[1]
+        cond_level = comparison[0]
+        reference_level = comparison[1]
         if args.chrom == "":
             diff_transcript_mod_cond_extract_significant_positions(
                 dmode_obj=DmodE_object,
@@ -2439,7 +2437,7 @@ def transcript_expression_and_modification_analysis(args):
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
-                logger.info(f"Comparison level: {reference} VS {condition}")
+                logger.info(f"Comparison level: {condition} VS {reference}")
                 result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha_expression, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
                 logger.info("Volcano plot differential gene expression")
                 diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha_expression, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
