@@ -50,7 +50,7 @@ from dmode import (
     plot_top50_genes_with_most_number_of_significant_modifications,
     prepare_gene_body_coverage,
     metagene_body_coverage,
-    generate_numberofreads_barplot
+    #generate_numberofreads_barplot
 )
 
 ### Initialize logger
@@ -2495,9 +2495,9 @@ def transcript_expression_and_modification_analysis(args):
     _generate_report_if_possible(args.output_folder)
 
 
-def QC_report(args):
+#def QC_report(args):
     # Generate QC report including number of reads barplot
-    generate_numberofreads_barplot(args.qc_metadata_file, args.output_folder)
+#    generate_numberofreads_barplot(args.qc_metadata_file, args.output_folder)
 
 
 def main():
@@ -2674,30 +2674,30 @@ def main():
     optional_metagene_plot.set_defaults(func=metagene_plot)
 
     ### Argument parser for QC report including number of reads barplot ###
-    qc_report_parser = subparsers.add_parser(
-        "qc_report",
-        help="Generate QC report including number of reads barplot",
-        description="""
-        Generate a QC report including a barplot of the number of reads per sample.
+    # qc_report_parser = subparsers.add_parser(
+    #     "qc_report",
+    #     help="Generate QC report including number of reads barplot",
+    #     description="""
+    #     Generate a QC report including a barplot of the number of reads per sample.
 
-        This function processes a metadata file containing sample information and
-        generates a QC report with visualizations, including a barplot showing
-        the number of reads for each sample. The report is saved to the specified
-        output folder.
-        """,
-        formatter_class=argparse.RawTextHelpFormatter
-    )
-    qc_report_parser.add_argument(
-        "--qc_metadata_file", "-q", dest="qc_metadata_file", type=str,
-        help="Path to QC metadata file.",
-        required=True
-    )
-    qc_report_parser.add_argument(
-        "--output_folder", "-o", dest="output_folder", type=str,
-        help="Path to output folder",
-        required=True
-    )
-    qc_report_parser.set_defaults(func=QC_report)
+    #     This function processes a metadata file containing sample information and
+    #     generates a QC report with visualizations, including a barplot showing
+    #     the number of reads for each sample. The report is saved to the specified
+    #     output folder.
+    #     """,
+    #     formatter_class=argparse.RawTextHelpFormatter
+    # )
+    # qc_report_parser.add_argument(
+    #     "--qc_metadata_file", "-q", dest="qc_metadata_file", type=str,
+    #     help="Path to QC metadata file.",
+    #     required=True
+    # )
+    # qc_report_parser.add_argument(
+    #     "--output_folder", "-o", dest="output_folder", type=str,
+    #     help="Path to output folder",
+    #     required=True
+    # )
+    # qc_report_parser.set_defaults(func=QC_report)
 
 
     ### Argument parser for basic statistics at transcript level ###

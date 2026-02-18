@@ -647,12 +647,17 @@ def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str, 
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True).dropna()
     log_counts = np.log2(counts_df_temp + 1)
     correlation_matrix = log_counts.corr()
-    fig, ax = plt.subplots(figsize=(10, 8))
-    sns.heatmap(correlation_matrix, annot=True, fmt=".2f", cmap='coolwarm', ax=ax)
-    ax.set_title('Sample-to-Sample Correlation')
+    g = sns.clustermap(
+        correlation_matrix,
+        annot=True,
+        fmt=".2f",
+        cmap="coolwarm",
+        figsize=(10, 10)
+    )   
+    g.fig.suptitle('Sample-to-Sample Correlation')
     if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
         os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
     output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")
-    fig.savefig(f"{output_name}_sample_correlation.svg", format="svg")
-    fig.savefig(f"{output_name}_sample_correlation.png", format="png")
-    return fig
+    g.savefig(f"{output_name}_sample_correlation.svg", format="svg")
+    g.savefig(f"{output_name}_sample_correlation.png", format="png")
+    return g
