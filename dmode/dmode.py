@@ -136,7 +136,7 @@ class DmodE:
             for ref_level in reference_levels:
                 for cond_level in list(set(conditions_attr)):
                     if not ref_level == cond_level:
-                        comparisons.append((ref_level, cond_level))
+                        comparisons.append((cond_level, ref_level))
             setattr(self, f'{prefix}comparisons', comparisons)
 
         # Read all files with progress feedback
