@@ -1986,7 +1986,8 @@ def gene_expression_and_modification_analysis(args):
                 plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="genome")
             except ValueError:
                 logger.error("Top 50 genes plot could not be calculated from the data.")
-
+    # Generate HTML report
+    _generate_report_if_possible(args.output_folder)
 
 def _append_positions_column(df: pd.DataFrame, chrom_column: str = "chrom") -> pd.DataFrame:
     """Ensure a positions column exists for annotation joins."""
