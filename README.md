@@ -77,10 +77,10 @@ A tab-separated file with at minimum the `File` and `Condition` columns. A `Samp
 
 ```tsv
 File                              Sample      Condition
-/data/Cytoplasm1_modkit.bed       Cytoplasm1  Cytoplasm
-/data/Cytoplasm2_modkit.bed       Cytoplasm2  Cytoplasm
-/data/Nucleus1_modkit.bed         Nucleus1    Nucleus
-/data/Nucleus2_modkit.bed         Nucleus2    Nucleus
+/data/UHRR1_modkit.bed            UHRR1       UHRR
+/data/UHRR2_modkit.bed            UHRR2       UHRR
+/data/HEK2931_modkit.bed          HEK2931     HEK293
+/data/HEK2932_modkit.bed          HEK2932     HEK293
 ```
 
 All commands also accept explicit file lists (see `--data-files`) instead of a metadata sheet.
@@ -95,7 +95,7 @@ One or more control/baseline condition labels must be designated as reference le
 
 ## CLI Tutorial
 
-This tutorial walks through the most common DModE workflows using the example Nucleus vs. Cytoplasm dataset. Each command can be run with a metadata file (`--metadata`) **or** with explicit file lists (`--data-files`, `--conditions`, `--samplenames`); both styles are shown where instructive.
+This tutorial walks through the most common DModE workflows using the example HEK293 vs. UHRR dataset. Each command can be run with a metadata file (`--metadata`) **or** with explicit file lists (`--data-files`, `--conditions`, `--samplenames`); both styles are shown where instructive.
 
 ### 1. Exploratory statistics at the gene level
 
@@ -115,10 +115,10 @@ Using explicit file lists instead of a metadata sheet:
 
 ```bash
 dmode gene_basic_statistics \
-  --data-files Cytoplasm1_modkit.bed Cytoplasm2_modkit.bed \
-               Nucleus1_modkit.bed Nucleus2_modkit.bed \
-  --conditions Cytoplasm Cytoplasm Nucleus Nucleus \
-  --samplenames Cytoplasm1 Cytoplasm2 Nucleus1 Nucleus2 \
+  --data-files UHRR1_modkit.bed UHRR2_modkit.bed \
+               HEK2931_modkit.bed HEK2932_modkit.bed \
+  --conditions UHRR UHRR HEK293 HEK293 \
+  --samplenames UHRR1 UHRR2 HEK2931 HEK2932 \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/gene_basic_stats \
   --modification m6A
@@ -161,7 +161,7 @@ The `diff_gene_modification` command tests each modification site for a signific
 ```bash
 dmode diff_gene_modification \
   --metadata metadata_gene.tsv \
-  --reference_levels Cytoplasm \
+  --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/diff_gene_mod \
   --alpha 0.05 \
@@ -176,7 +176,7 @@ To restrict the analysis to a single chromosome:
   --chromosome chr1
 ```
 
-Outputs under `results/diff_gene_mod/diff_gene_modification/<Nucleus_VS_Cytoplasm>/`:
+Outputs under `results/diff_gene_mod/diff_gene_modification/<HEK293_VS_UHRR>/`:
 - Volcano plots (all chromosomes combined, and per chromosome).
 - `*_diff_gene_mod.tsv` — all tested sites with test statistics, fold change, and adjusted p-value.
 - `*_diff_gene_mod_genes.tsv` — significant sites annotated with gene names from the GTF.
@@ -190,7 +190,7 @@ Identical to the gene-level workflow but operates on transcriptome-aligned Modki
 ```bash
 dmode diff_transcript_modification \
   --metadata metadata_transcript.tsv \
-  --reference_levels Cytoplasm \
+  --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/diff_transcript_mod \
   --alpha 0.05 \
@@ -208,7 +208,7 @@ The `diff_gene_expression` command uses `pydeseq2` to identify differentially ex
 ```bash
 dmode diff_gene_expression \
   --metadata metadata_counts.tsv \
-  --reference_level Cytoplasm \
+  --reference_level UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/diff_gene_exp \
   --alpha 0.05
@@ -229,7 +229,7 @@ Mirrors the gene expression workflow but accepts Salmon `quant.sf` files.
 ```bash
 dmode diff_transcript_expression \
   --metadata metadata_salmon.tsv \
-  --reference_level Cytoplasm \
+  --reference_level UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/diff_transcript_exp \
   --alpha 0.05
@@ -245,7 +245,7 @@ This is the most comprehensive workflow. It runs both differential expression an
 dmode diff_gene_expression_and_modification \
   --metadata_count_file metadata_counts.tsv \
   --metadata_modkit_bed_file metadata_gene.tsv \
-  --reference_levels Cytoplasm \
+  --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/integrated_gene \
   --alpha_modification 0.05 \
@@ -259,13 +259,13 @@ dmode diff_gene_expression_and_modification \
 Or using explicit file lists:
 ```bash
 dmode diff_gene_expression_and_modification \
-  --data-count-files Cytoplasm1_counts.csv Cytoplasm2_counts.csv \
-                     Nucleus1_counts.csv Nucleus2_counts.csv \
-  --data-mod-bed-files Cytoplasm1_modkit.bed Cytoplasm2_modkit.bed \
-                       Nucleus1_modkit.bed Nucleus2_modkit.bed \
-  --conditions Cytoplasm Cytoplasm Nucleus Nucleus \
-  --samplenames Cytoplasm1 Cytoplasm2 Nucleus1 Nucleus2 \
-  --reference_levels Cytoplasm \
+  --data-count-files UHRR1_counts.csv UHRR2_counts.csv \
+                     HEK2931_counts.csv HEK2932_counts.csv \
+  --data-mod-bed-files UHRR1_modkit.bed UHRR2_modkit.bed \
+                       HEK2931_modkit.bed HEK2932_modkit.bed \
+  --conditions UHRR UHRR HEK293 HEK293 \
+  --samplenames UHRR1 UHRR2 HEK2931 HEK2932 \
+  --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/integrated_gene \
   --alpha_modification 0.05 \
@@ -282,7 +282,7 @@ The transcript-level equivalent is:
 dmode diff_transcript_expression_and_modification \
   --metadata_count_file metadata_salmon.tsv \
   --metadata_modkit_bed_file metadata_transcript.tsv \
-  --reference_levels Cytoplasm \
+  --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/integrated_transcript \
   --alpha_modification 0.05 \
@@ -349,19 +349,19 @@ from dmode import (
 dme = DmodE()
 dme.gene_mod_preprocess_data(
     data_files=[
-        "Cytoplasm1_modkit.bed", "Cytoplasm2_modkit.bed",
-        "Nucleus1_modkit.bed",   "Nucleus2_modkit.bed",
+        "UHRR1_modkit.bed", "UHRR2_modkit.bed",
+        "HEK2931_modkit.bed",   "HEK2932_modkit.bed",
     ],
-    conditions=["Cytoplasm", "Cytoplasm", "Nucleus", "Nucleus"],
-    samplenames=["Cytoplasm1", "Cytoplasm2", "Nucleus1", "Nucleus2"],
-    reference_levels=["Cytoplasm"],
+    conditions=["UHRR", "UHRR", "HEK293", "HEK293"],
+    samplenames=["UHRR1", "UHRR2", "HEK2931", "HEK2932"],
+    reference_levels=["UHRR"],
     coverage_filter=20,
     mod_freq_filter=10,
 )
 
 # Or load from a metadata sheet:
 # dme.gene_mod_preprocess_data(metadata="metadata_gene.tsv",
-#                              reference_levels=["Cytoplasm"],
+#                              reference_levels=["UHRR"],
 #                              coverage_filter=20, mod_freq_filter=10)
 
 # --- 2. Analyse ---
@@ -374,7 +374,7 @@ diff_gene_mod_cond_extraction(
 # --- 3. Visualise & export ---
 gtf_file = "gencode.v49.annotation.gtf"
 alpha = 0.05
-comparison = "Nucleus_VS_Cytoplasm"
+comparison = "HEK293_VS_UHRR"
 
 annotations = _prepare_gene_annotation_lookup(dme, gtf_file, alpha, "results/")
 
@@ -391,8 +391,8 @@ fig.savefig("results/volcano_all_chrom.png", dpi=300)
 # Significant sites table
 sig_df = diff_gene_mod_cond_extract_significant_positions(
     dmode_obj=dme,
-    ref_level="Cytoplasm",
-    cond_level="Nucleus",
+    ref_level="UHRR",
+    cond_level="HEK293",
     alpha=alpha,
     chr="",            # empty string = all chromosomes
     output_folder="results/",
@@ -413,7 +413,7 @@ from dmode import (
 dme = DmodE()
 dme.transcript_mod_preprocess_data(
     metadata="metadata_transcript.tsv",
-    reference_levels=["Cytoplasm"],
+    reference_levels=["UHRR"],
     coverage_filter=5,
     mod_freq_filter=5,
 )
@@ -426,7 +426,7 @@ annotations = _prepare_transcript_annotation_lookup(
     dme, "gencode.v49.annotation.gtf", 0.05, "results/"
 )
 
-comparison = "Nucleus_VS_Cytoplasm"
+comparison = "HEK293_VS_UHRR"
 fig = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
     "",   # empty = all transcripts
     dme.diff_transcript_mod_comparisons_dict[comparison],
@@ -445,14 +445,14 @@ from dmode import DmodE, diff_exp_analysis, diff_exp_volcano_plot, diff_exp_ma_p
 dme = DmodE()
 counts_df, condition_dict = dme.diff_gene_exp_preprocess_data(
     metadata="metadata_counts.tsv",
-    reference_levels=["Cytoplasm"],
+    reference_levels=["UHRR"],
     output_folder="results/",
 )
 
 result_df = diff_exp_analysis(
     counts_df=counts_df,
-    ref_level="Cytoplasm",
-    first_level="Nucleus",
+    ref_level="UHRR",
+    first_level="HEK293",
     condition_dict=condition_dict,
     alpha=0.05,
     output_folder="results/",
@@ -463,11 +463,11 @@ result_df = diff_exp_analysis(
 result_df = pd.DataFrame(result_df)
 diff_exp_volcano_plot(result_df=result_df, output_folder="results/",
                       pvalue_threshold=0.05, lfc_threshold=1,
-                      ref_level="Cytoplasm", first_level="Nucleus",
+                      ref_level="UHRR", first_level="HEK293",
                       operational_level="genome")
 diff_exp_ma_plot(result_df=result_df, output_folder="results/",
                  pvalue_threshold=0.05, lfc_threshold=1,
-                 ref_level="Cytoplasm", first_level="Nucleus",
+                 ref_level="UHRR", first_level="HEK293",
                  operational_level="genome")
 ```
 
@@ -491,29 +491,29 @@ from dmode import (
 )
 
 GTF, OUTPUT, ALPHA = "gencode.v49.annotation.gtf", "results/", 0.05
-CONDITIONS  = ["Cytoplasm", "Cytoplasm", "Nucleus", "Nucleus"]
-SAMPLENAMES = ["Cytoplasm1", "Cytoplasm2", "Nucleus1", "Nucleus2"]
+CONDITIONS  = ["UHRR", "UHRR", "HEK293", "HEK293"]
+SAMPLENAMES = ["UHRR1", "UHRR2", "HEK2931", "HEK2932"]
 
 # 1. Preprocess BOTH expression and modification data on the same DmodE object
 dme = DmodE()
 counts_df, conditions = dme.diff_gene_exp_preprocess_data(
     data_files=[
-        "Cytoplasm1_counts.csv", "Cytoplasm2_counts.csv",
-        "Nucleus1_counts.csv",   "Nucleus2_counts.csv",
+        "UHRR1_counts.csv", "UHRR2_counts.csv",
+        "HEK2931_counts.csv",   "HEK2932_counts.csv",
     ],
     conditions=CONDITIONS,
     samplenames=SAMPLENAMES,
-    reference_levels=["Cytoplasm"],
+    reference_levels=["UHRR"],
     output_folder=OUTPUT,
 )
 dme.gene_mod_preprocess_data(
     data_files=[
-        "Cytoplasm1_modkit.bed", "Cytoplasm2_modkit.bed",
-        "Nucleus1_modkit.bed",   "Nucleus2_modkit.bed",
+        "UHRR1_modkit.bed", "UHRR2_modkit.bed",
+        "HEK2931_modkit.bed",   "HEK2932_modkit.bed",
     ],
     conditions=CONDITIONS,
     samplenames=SAMPLENAMES,
-    reference_levels=["Cytoplasm"],
+    reference_levels=["UHRR"],
     coverage_filter=20,
     mod_freq_filter=10,
 )
@@ -528,8 +528,8 @@ mod_comparisons, _ = diff_gene_mod_cond_extraction(
 )
 expression_result = diff_exp_analysis(
     counts_df=counts_df,
-    ref_level="Cytoplasm",
-    first_level="Nucleus",
+    ref_level="UHRR",
+    first_level="HEK293",
     condition_dict=conditions,
     alpha=ALPHA,
     output_folder=OUTPUT,
@@ -539,7 +539,7 @@ expression_result = diff_exp_analysis(
 
 # 3. Annotate significant positions and assemble the integrated input dict
 annotations = _prepare_gene_annotation_lookup(dme, GTF, ALPHA, OUTPUT)
-comparison  = "Nucleus_VS_Cytoplasm"
+comparison  = "HEK293_VS_UHRR"
 
 comparison_data = {
     "modification": mod_comparisons[comparison],
@@ -617,10 +617,10 @@ gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file="gencode.v49.annotati
  fig_all, fig_bar, fig_intronic, fig_exonic) = metagene_body_coverage(
     gtf_df=gtf_df,
     gene_body_df=gene_body_df,
-    data_files=["Cytoplasm1_modkit.bed", "Cytoplasm2_modkit.bed",
-                "Nucleus1_modkit.bed",   "Nucleus2_modkit.bed"],
-    conditions=["Cytoplasm", "Cytoplasm", "Nucleus", "Nucleus"],
-    samplenames=["Cytoplasm1", "Cytoplasm2", "Nucleus1", "Nucleus2"],
+    data_files=["UHRR1_modkit.bed", "UHRR2_modkit.bed",
+                "HEK2931_modkit.bed",   "HEK2932_modkit.bed"],
+    conditions=["UHRR", "UHRR", "HEK293", "HEK293"],
+    samplenames=["UHRR1", "UHRR2", "HEK2931", "HEK2932"],
     normalization="max",
     coverage_filter=10,
     mod_type="a",          # m6A base code
