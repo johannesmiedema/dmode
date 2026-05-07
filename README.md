@@ -473,6 +473,100 @@ diff_exp_ma_plot(result_df=result_df, output_folder="results/",
 
 For transcript-level expression, replace `diff_gene_exp_preprocess_data` with `diff_transcript_exp_preprocess_data` and set `operational_level="transcriptome"`.
 
+
+### Integrated expression + modification analysis
+
+This is the API equivalent of the CLI's `diff_gene_expression_and_modification` command. A single `DmodE` object holds both data types, the two differential workflows are run in turn, and three joint plots — only available in this combined mode — link expression fold-change to modification frequency change for every gene.
+
+```python
+import pandas as pd
+from dmode import (
+    DmodE,
+    diff_gene_mod_cond_extraction,
+    diff_exp_analysis,
+    _prepare_gene_annotation_lookup,
+    gene_expression_vs_modification_differcence_scatterplot,
+    expression_modification_correlation_scatterplot,
+    plot_top50_genes_with_most_number_of_significant_modifications,
+)
+
+GTF, OUTPUT, ALPHA = "gencode.v49.annotation.gtf", "results/", 0.05
+CONDITIONS  = ["Cytoplasm", "Cytoplasm", "Nucleus", "Nucleus"]
+SAMPLENAMES = ["Cytoplasm1", "Cytoplasm2", "Nucleus1", "Nucleus2"]
+
+# 1. Preprocess BOTH expression and modification data on the same DmodE object
+dme = DmodE()
+counts_df, conditions = dme.diff_gene_exp_preprocess_data(
+    data_files=[
+        "Cytoplasm1_counts.csv", "Cytoplasm2_counts.csv",
+        "Nucleus1_counts.csv",   "Nucleus2_counts.csv",
+    ],
+    conditions=CONDITIONS,
+    samplenames=SAMPLENAMES,
+    reference_levels=["Cytoplasm"],
+    output_folder=OUTPUT,
+)
+dme.gene_mod_preprocess_data(
+    data_files=[
+        "Cytoplasm1_modkit.bed", "Cytoplasm2_modkit.bed",
+        "Nucleus1_modkit.bed",   "Nucleus2_modkit.bed",
+    ],
+    conditions=CONDITIONS,
+    samplenames=SAMPLENAMES,
+    reference_levels=["Cytoplasm"],
+    coverage_filter=20,
+    mod_freq_filter=10,
+)
+# (Metadata-sheet form: pass metadata="metadata_counts.tsv" and metadata="metadata_gene.tsv"
+#  to the two preprocess calls instead of explicit file lists.)
+
+# 2. Run differential modification and differential expression
+mod_comparisons, _ = diff_gene_mod_cond_extraction(
+    dmode_obj=dme,
+    correction_method="SLIM",
+    output_folder=OUTPUT,
+)
+expression_result = diff_exp_analysis(
+    counts_df=counts_df,
+    ref_level="Cytoplasm",
+    first_level="Nucleus",
+    condition_dict=conditions,
+    alpha=ALPHA,
+    output_folder=OUTPUT,
+    gtf_file=GTF,
+    operational_level="genome",
+)
+
+# 3. Annotate significant positions and assemble the integrated input dict
+annotations = _prepare_gene_annotation_lookup(dme, GTF, ALPHA, OUTPUT)
+comparison  = "Nucleus_VS_Cytoplasm"
+
+comparison_data = {
+    "modification": mod_comparisons[comparison],
+    "expression":   pd.DataFrame(expression_result),
+    "annotation":   annotations.get(comparison),
+}
+
+# 4. Joint visualisations unique to this workflow
+gene_expression_vs_modification_differcence_scatterplot(
+    comparison_data, OUTPUT, operational_level="genome"
+)   # "eruption" plot — Δexpression vs Δmodification per gene
+
+expression_modification_correlation_scatterplot(
+    comparison_data, OUTPUT, operational_level="genome"
+)   # per-gene correlation between expression and modification levels
+
+plot_top50_genes_with_most_number_of_significant_modifications(
+    comparison_data, OUTPUT, operational_level="genome"
+)   # bar chart of the most heavily modified genes
+```
+
+You can of course also call the standard volcano/MA/heatmap plots from the gene modification and gene expression workflows on the same `DmodE` object — the integrated workflow is a strict superset.
+
+**Transcript-level equivalent.** Replace `diff_gene_exp_preprocess_data` → `diff_transcript_exp_preprocess_data`, `gene_mod_preprocess_data` → `transcript_mod_preprocess_data`, `diff_gene_mod_cond_extraction` → `diff_transcript_mod_cond_extraction`, `_prepare_gene_annotation_lookup` → `_prepare_transcript_annotation_lookup`, and set `operational_level="transcriptome"` everywhere. The three joint-plot functions are the same.
+
+
+
 ### Exploratory statistics
 
 ```python
