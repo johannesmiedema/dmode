@@ -15,6 +15,51 @@ import warnings
 from typing import Optional
 
 
+
+
+def _append_positions_column(df: pd.DataFrame, chrom_column: str = "chrom") -> pd.DataFrame:
+    """Ensure a positions column exists for annotation joins."""
+    if df is None or df.empty:
+        return df
+    required_cols = {chrom_column, "start", "end", "strand", "mod_type"}
+    if not required_cols.issubset(df.columns):
+        return df
+    df = df.copy()
+    df["positions"] = (
+        df[chrom_column].astype(str)
+        + ":"
+        + df["start"].astype(str)
+        + ":"
+        + df["end"].astype(str)
+        + ":"
+        + df["strand"].astype(str)
+        + ":"
+        + df["mod_type"].astype(str)
+    )
+    return df
+
+
+def _prepare_gene_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
+    """Create per-comparison gene annotation tables for volcano labeling."""
+    annotations = {}
+    gtf_df = gtf_to_df(gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'gene']
+
+    for comparison_key in dmode_obj.diff_gene_mod_comparisons_dict.keys():
+        cond_level,reference_level = comparison_key.split("_VS_")
+        annotation_df = diff_gene_mod_cond_extract_significant_genes(
+            dmode_obj=dmode_obj,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=reference_level,
+            cond_level=cond_level,
+            alpha=alpha,
+            genes_only=True,
+            output_folder=output_folder,
+        )
+        annotations[comparison_key] = _append_positions_column(annotation_df)
+    return annotations
+
+
 def _compose_volcano_label(row, fallback_label, identifier_groups):
     """Return fallback label augmented with first available identifier set."""
     for fields in identifier_groups:
@@ -445,9 +490,10 @@ def SLIMfunc(dmode_obj, raw_pvalues, STA=0.1, Divi=10, Pz=0.05, B=100, Bplot=Tru
         plt.legend()
 
         #plt.show()
-        os.makedirs(output_folder, exist_ok=True)
-        plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.png")
-        plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.svg")
+        if output_folder != "":
+            os.makedirs(output_folder, exist_ok=True)
+            plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.png")
+            plt.savefig(f"{output_folder}/Bplot_p_and_qvalues.svg")
 
     #m = len(raw_pvalues)
     #sorted_idx = np.argsort(raw_pvalues)
@@ -1241,6 +1287,74 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(
 
 ### Transcriptome based differential modification analysis ###
 
+
+def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
+    """Create per-comparison transcript annotation tables for volcano labeling."""
+    annotations = {}
+    gtf_df = gtf_to_df(gtf_file)
+    gtf_df = gtf_df[gtf_df['feature'] == 'transcript']
+
+    for comparison_key in dmode_obj.diff_transcript_mod_comparisons_dict.keys():
+        cond_level,reference_level = comparison_key.split("_VS_")
+        annotation_df = diff_transcript_mod_cond_extract_significant_transcripts(
+            dmode_obj=dmode_obj,
+            gtf_df=pd.DataFrame(gtf_df),
+            ref_level=reference_level,
+            cond_level=cond_level,
+            alpha=alpha,
+            genes_only=True,
+            output_folder=output_folder,
+        )
+        if annotation_df is None or annotation_df.empty:
+            annotations[comparison_key] = annotation_df
+            continue
+        annotation_df = annotation_df.copy()
+        transcript_ids = annotation_df["transcript_id"].fillna("").astype(str)
+        chrom_values = annotation_df["chrom"].fillna("").astype(str)
+        combined = transcript_ids.copy()
+        mask = transcript_ids != ""
+        combined.loc[mask] = transcript_ids.loc[mask] + "|" + chrom_values.loc[mask]
+        combined.loc[~mask] = chrom_values.loc[~mask]
+        annotation_df["chrom_token"] = combined
+
+        primary_annotations = _append_positions_column(
+            annotation_df,
+            chrom_column="chrom_token",
+        )
+
+        alternate_annotations = annotation_df[mask].copy()
+        alternate_annotations = _append_positions_column(
+            alternate_annotations,
+            chrom_column="transcript_id",
+        )
+
+        chromosome_annotations = _append_positions_column(
+            annotation_df,
+            chrom_column="chrom",
+        )
+
+        merged_annotations = pd.concat(
+            [primary_annotations, alternate_annotations, chromosome_annotations],
+            ignore_index=True,
+        ).drop_duplicates(subset="positions")
+
+        debug_cols = [
+            col
+            for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
+            if col in merged_annotations.columns
+        ]
+        if debug_cols:
+            print(
+                f"[DEBUG] Transcript annotations for {comparison_key} (first 5 rows):\n"
+                + merged_annotations[debug_cols]
+                .head()
+                .to_string(index=False)
+            )
+
+        annotations[comparison_key] = merged_annotations
+    return annotations
+
+
 def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_folder=""):
     """
     Perform differential modification analysis between all specified comparisons.
@@ -1589,6 +1703,9 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     
     #Create dataframe of extracted combinations
     significant_genes_df = pd.DataFrame(significant_genes_list)
+    if significant_genes_df.empty:
+        print(f"[DEBUG] No significant genes found for comparison {cond_level} vs {ref_level}. Returning empty DataFrame.")
+        return significant_genes_df
     significant_genes_df = significant_genes_df[["transcript_id","transcript_name","gene_name","gene_id","chrom","start","end","strand","mod_type"]]
     #Write dataframe
     if output_folder != "":

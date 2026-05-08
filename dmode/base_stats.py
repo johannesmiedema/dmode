@@ -8,13 +8,14 @@ import seaborn as sns
 import umap
 from scipy.stats import pearsonr
 from matplotlib.offsetbox import AnchoredText
-from dmode.utility import gtf_to_df
-from tqdm import tqdm 
+from dmode.utility import gtf_to_df, moddict, moddict_mapping, moddict_reverse, moddict_mapping_reverse
+from tqdm import tqdm
 import polars as pl
 import pyranges as pr
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 import warnings
+
 
 # Use a more scientific color palette (e.g., seaborn's Set2)
 def get_condition_palette(conditions):
@@ -34,30 +35,26 @@ def move_legend_if_exists(ax, *args, **kwargs):
 
 def generate_UMAP_plot(
     processed_dataframes: dict,
-    modification_code: str,
+    modification: str,
     annotate_samples: bool,
-    output_folder: str,
-    operational_level: str
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
     """
     Generate a UMAP plot from processed sample dataframes for a specific modification code.
-    
+
     Parameters:
         processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
-        modification_code (str): The modification code to filter for.
+        modification (str): The modification type to filter for.
         annotate_samples (bool): Whether to annotate sample points on the plot.
-        output_folder (str): Directory to save the resulting UMAP plot PDF.
+        output_folder (str): Directory to save the resulting UMAP plot. If empty (""),
+            the figure is not saved and no folder is created.
+
+    Returns:
+        matplotlib.figure.Figure: The generated UMAP figure.
     """
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
     # Prepare metadata and sample data for UMAP
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
@@ -96,13 +93,11 @@ def generate_UMAP_plot(
     embedding_df = pd.DataFrame(embedding, columns=["UMAP1", "UMAP2"])
     umap_df = pd.concat([embedding_df, Y], axis=1)
 
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modification_name = moddict_mapping_reverse(modification_code)  # Get human-readable name
+
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
-    plt.figure(figsize=(8, 8), facecolor="white")
+    fig = plt.figure(figsize=(8, 8), facecolor="white")
     ax = sns.scatterplot(
         data=umap_df, x="UMAP1", y="UMAP2", hue=categories,
         palette=palette, s=100, edgecolor="black", linewidth=0.7, alpha=0.9, marker="o"
@@ -111,7 +106,6 @@ def generate_UMAP_plot(
     ax.set_xlabel("UMAP1", fontsize=16)
     ax.set_ylabel("UMAP2", fontsize=16)
     ax.set_aspect("equal", adjustable="datalim")
-    # ax.grid(False)  # No grid
     # Only show left and bottom axes, hide top/right, and remove box
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -137,41 +131,43 @@ def generate_UMAP_plot(
             )
 
     plt.tight_layout()
-    # Save the plot
-    modification_name = base_modification_type_dict[modification_code]
-    plt.savefig(
-        os.path.join(mod_folder, f"UMAP_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"UMAP_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+    return fig
+
 
 def generate_PCA_Plot(
     processed_dataframes: dict,
-    modification_code: str,
+    modification: str,
     annotate_samples: bool,
-    output_folder: str,
-    operational_level: str
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
     """
     Generate a PCA plot from processed sample dataframes for a specific modification code.
-    
+
     Parameters:
         processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
-        modification_code (str): The modification code to filter for.
+        modification (str): The modification type to filter for.
         annotate_samples (bool): Whether to annotate sample points on the plot.
-        output_folder (str): Directory to save the resulting PCA plot PDF.
+        output_folder (str): Directory to save the resulting PCA plot. If empty (""),
+            the figure is not saved and no folder is created.
+
+    Returns:
+        matplotlib.figure.Figure: The generated PCA figure.
     """
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
+
     # Prepare metadata and sample data for PCA
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
@@ -209,13 +205,11 @@ def generate_PCA_Plot(
     components_df = pd.DataFrame(components, columns=["PC1", "PC2"])
     pca_df = pd.concat([components_df, Y], axis=1)
 
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modification_name = moddict_mapping_reverse(modification_code)  # Get human-readable name
+
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
-    plt.figure(figsize=(8, 8), facecolor="white")
+    fig = plt.figure(figsize=(8, 8), facecolor="white")
     ax = sns.scatterplot(
         data=pca_df, x="PC1", y="PC2", hue=categories,
         palette=palette, s=100, edgecolor="black", linewidth=0.7, alpha=0.9, marker="o"
@@ -224,7 +218,6 @@ def generate_PCA_Plot(
     ax.set_xlabel(f"PC1 ({explained_var[0]:.1f}% var)", fontsize=16)
     ax.set_ylabel(f"PC2 ({explained_var[1]:.1f}% var)", fontsize=16)
     ax.set_aspect("equal", adjustable="datalim")
-    # ax.grid(False)  # No grid
     # Only show left and bottom axes, hide top/right, and remove box
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -250,32 +243,43 @@ def generate_PCA_Plot(
             )
 
     plt.tight_layout()
-    # Save the plot
-    modification_name = base_modification_type_dict[modification_code]
-    plt.savefig(
-        os.path.join(mod_folder, f"PCA_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"PCA_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
+    return fig
+
 
 def generate_modsite_barplot(
     processed_dataframes: dict,
-    modification_code: str,
-    output_folder: str,
-    operational_level: str
+    modification: str,
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
-    # Prepare metadata and sample data for PCA
+    """
+    Generate a barplot of modification site counts per sample.
+
+    Parameters:
+        processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
+        modification (str): The modification type to filter for.
+        output_folder (str): Directory to save the resulting barplot. If empty (""),
+            the figure is not saved and no folder is created.
+
+    Returns:
+        matplotlib.figure.Figure: The generated barplot figure.
+    """
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
+
+    # Prepare metadata and sample data
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
     for condition in processed_dataframes:
@@ -290,19 +294,16 @@ def generate_modsite_barplot(
             sample_df_formatted.columns = ["position_token", sample]
             sample_dict[sample] = sample_df_formatted
 
-    #Get number of modification sites per sample
+    # Get number of modification sites per sample
     modsite_counts = {sample: df.shape[0] for sample, df in sample_dict.items()}
     modsite_df = pd.DataFrame(list(modsite_counts.items()), columns=["Sample", "Num_Modification_Sites"])
-    modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)   
-    # Ensure subfolder for this modification exists in 'statistics'
-    # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modsite_df["Condition"] = modsite_df["Sample"].map(meta_dict)
+
+    modification_name = moddict_mapping_reverse(modification_code)
+
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
-    plt.figure(figsize=(8, 6), facecolor="white")
+    fig = plt.figure(figsize=(8, 6), facecolor="white")
     # Use consistent palette for barplot
     palette = get_condition_palette(modsite_df["Condition"].tolist())
     # Catch warnings during plotting
@@ -315,7 +316,6 @@ def generate_modsite_barplot(
     move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
     ax.set_xlabel("Sample", fontsize=16)
     ax.set_ylabel("Number of Modification Sites", fontsize=16)
-    # ax.grid(False)  # No grid
     # Only show left and bottom axes, hide top/right, and remove box
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -324,34 +324,45 @@ def generate_modsite_barplot(
     ax.spines['left'].set_linewidth(1.0)
     ax.spines['bottom'].set_linewidth(1.0)
     ax.set_facecolor('white')
-    plt.xticks(rotation=45, ha='right')         
+    plt.xticks(rotation=45, ha='right')
     plt.tight_layout()
-    # Save the plot
-    modification_name = base_modification_type_dict[modification_code]
-    plt.savefig(
-        os.path.join(mod_folder, f"Modsite_Barplot_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )   
-    
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"Modsite_Barplot_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
+    return fig  
+
+
 def generate_modification_distribution_plot(
     processed_dataframes: dict,
-    modification_code: str,
-    output_folder: str,
-    operational_level: str
+    modification: str,
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
-    # Prepare metadata and sample data for PCA
+    """
+    Generate a KDE plot of modification frequency distributions per condition.
+
+    Parameters:
+        processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
+        modification (str): The modification type to filter for.
+        output_folder (str): Directory to save the resulting plot. If empty (""),
+            the figure is not saved and no folder is created.
+
+    Returns:
+        matplotlib.figure.Figure: The generated distribution figure.
+    """
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
+
+    # Prepare metadata and sample data
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
     for condition in processed_dataframes:
@@ -366,13 +377,10 @@ def generate_modification_distribution_plot(
             sample_df_formatted.columns = ["position_token", sample]
             sample_dict[sample] = sample_df_formatted
 
-    # Overlay densities for all samples, no histogram
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modification_name = moddict_mapping_reverse(modification_code)  # Get human-readable name
+
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
-    plt.figure(figsize=(8, 6), facecolor="white")
+    fig = plt.figure(figsize=(8, 6), facecolor="white")
     ax = plt.gca()
     # Color code by condition, not sample
     condition_palette = get_condition_palette(list(set(meta_dict.values())))
@@ -401,34 +409,41 @@ def generate_modification_distribution_plot(
     ax.spines['bottom'].set_linewidth(1.0)
     ax.set_facecolor('white')
     plt.tight_layout()
-    # Save the plot
-    modification_name = base_modification_type_dict[modification_code]
-    plt.savefig(
-        os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )       
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
+    return fig
+
 
 def generate_modification_violin_plot(
     processed_dataframes: dict,
-    modification_code: str,
-    output_folder: str,
-    operational_level: str
+    modification: str,
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
     """
     Generate a violin plot of modification levels for each condition.
+
+    Parameters:
+        processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
+        modification (str): The modification type to filter for.
+        output_folder (str): Directory to save the resulting plot. If empty (""),
+            the figure is not saved and no folder is created.
+
+    Returns:
+        matplotlib.figure.Figure: The generated violin plot figure.
     """
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
     meta_dict = {}
     sample_dict = {}
     for condition in processed_dataframes:
@@ -450,12 +465,10 @@ def generate_modification_violin_plot(
             violin_data.append({"Sample": sample, "Condition": condition, "Modification Level": value})
     violin_df = pd.DataFrame(violin_data)
 
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modification_name = moddict_mapping_reverse(modification_code)  # Get human-readable name
+
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 10, "axes.titlesize": 12, "legend.fontsize": 12, "xtick.labelsize": 10, "ytick.labelsize": 10})
-    plt.figure(figsize=(8, 6), facecolor="white")
+    fig = plt.figure(figsize=(8, 6), facecolor="white")
     ax = plt.gca()
     # Plot each sample as a violin, color by condition
     condition_palette = get_condition_palette(violin_df["Condition"].unique())
@@ -488,56 +501,56 @@ def generate_modification_violin_plot(
     ax.spines['bottom'].set_linewidth(1.0)
     ax.set_facecolor('white')
     plt.tight_layout()
-    plt.savefig(
-        os.path.join(mod_folder, f"Mod_Violin_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"Mod_Violin_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+
+    return fig
+
 
 def generate_sample_to_sample_correlation_plot(
     processed_dataframes: dict,
-    modification_code: str,
-    output_folder: str,
-    operational_level: str
+    modification: str,
+    output_folder: str = "",
+    operational_level: str = "genome"
 ):
     """
     Generate a sample-to-sample correlation heatmap for modification ratios.
-    
+
     Creates a correlation heatmap showing Pearson correlation coefficients
     between all samples based on their modification frequencies at shared positions.
-    
+
     Parameters
     ----------
     processed_dataframes : dict
         Nested dict of condition -> sample -> DataFrame.
-    modification_code : str
-        The modification code to filter for.
+    modification : str
+        The modification type to filter for.
     output_folder : str
-        Directory to save the resulting correlation heatmap.
-    
+        Directory to save the resulting correlation heatmap. If empty (""), the
+        figure is not saved and no folder is created.
+
     Returns
     -------
-    matplotlib.figure.Figure
-        Sample correlation heatmap figure object.
-    
+    seaborn.matrix.ClusterGrid
+        The clustermap object (its underlying figure is accessible via `.fig`).
+
     Notes
     -----
     Useful for quality control and identifying sample outliers or batch effects.
     Only shared modification positions across all samples are used for correlation.
-    The plot is saved as both SVG and PNG formats.
     """
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
-    
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
+
     # Prepare metadata and sample data
     meta_dict = {}  # Maps sample name to condition
     sample_dict = {}  # Maps sample name to formatted DataFrame
@@ -556,20 +569,15 @@ def generate_sample_to_sample_correlation_plot(
     # Merge all samples on shared position tokens
     merged_df = reduce(lambda left, right: pd.merge(left, right, on="position_token"), sample_dict.values())
     merged_df.set_index("position_token", inplace=True)
-    
+
     # Calculate correlation matrix
     correlation_matrix = merged_df.corr()
-    
-    # Ensure subfolder for this modification exists in 'statistics'
-        # Ensure subfolder for this modification exists in 'statistics_operational_level'
-    stats_folder = output_folder
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
-    
+
+    modification_name = moddict_mapping_reverse(modification_code)
+
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 12, "ytick.labelsize": 12})
-    
+
     # Prepare condition colors for rows/columns and add legend
     categories = [meta_dict[sample] for sample in correlation_matrix.index]
     condition_palette = get_condition_palette(categories)
@@ -603,71 +611,74 @@ def generate_sample_to_sample_correlation_plot(
     except Exception:
         # If fig layout differs, attach legend to the figure as a fallback
         fig.fig.legend(handles=legend_handles, title="Condition", bbox_to_anchor=(0.98, 0.9), loc='center left', fontsize=10)
-    
+
     fig.fig.suptitle(f'Sample-to-Sample Correlation ({modification_name})', fontsize=18, y=1.02)
-    
+
     # Add text showing number of shared positions
     n_positions = merged_df.shape[0]
     fig.ax_heatmap.text(0.02, 0.98, f'n = {n_positions}', transform=fig.ax_heatmap.transAxes,
                         fontsize=12, verticalalignment='top',
                         bbox=dict(boxstyle='round', facecolor='white', edgecolor='black', linewidth=1.0))
-    
-    # Save the plot
-    fig.savefig(
-        os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.svg"),
-        format="svg",
-        bbox_inches="tight"
-    )
-    fig.savefig(
-        os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.png"),
-        format="png",
-        bbox_inches="tight"
-    )
-    
+
+    # Save the plot only if an output folder was provided
+    if output_folder:
+        mod_folder = os.path.join(output_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig.savefig(
+            os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.svg"),
+            format="svg",
+            bbox_inches="tight"
+        )
+        fig.savefig(
+            os.path.join(mod_folder, f"Sample_Correlation_{modification_name}.png"),
+            format="png",
+            bbox_inches="tight"
+        )
+
     return fig
+
 
 def barplot_intersections_database(
     processed_dataframes: dict,
     rmbase_database: dict,
-    modification_code: str,
-    output_folder: str
+    modification: str,
+    output_folder: str = ""
 ):
     """
-    Generate a barplot showing the number of modification sites that intersect with a reference database (e.g., RMBase).
-    
+    Generate barplots of modification site intersections with a reference database (e.g., RMBase).
+
+    Two figures are produced: one showing the absolute number of intersecting sites,
+    and one showing the proportion of intersecting sites.
+
     Parameters:
         processed_dataframes (dict): Nested dict of condition -> sample -> DataFrame.
         rmbase_database (dict): key: modification, value: Path to the RMBase database bedfile.
-        modification_code (str): The modification code to filter for.
-        output_folder (str): Directory to save the resulting barplot PDF.
+        modification (str): The modification type to filter for.
+        output_folder (str): Directory to save the resulting barplots. If empty (""),
+            the figures are not saved and no folder is created.
+
+    Returns:
+        tuple[matplotlib.figure.Figure, matplotlib.figure.Figure] | None:
+            (count_figure, proportion_figure), or None if the modification is not in
+            the RMBase database.
     """
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
+    base_modification_type_dict = moddict()
+    modification_code = moddict_mapping(modification)  # Convert to internal code if given a name
+
     # Load RMBase database
     try:
         rmbase_df = pd.read_csv(rmbase_database[modification_code], sep="\t")
-        rmbase_df = rmbase_df[rmbase_df.iloc[:,6] == base_modification_type_dict[modification_code]]
+        rmbase_df = rmbase_df[rmbase_df.iloc[:, 6] == moddict_mapping_reverse(modification_code)]
     except KeyError:
         print(f"No RMBase database entry for modification code {modification_code}. Skipping intersection analysis.")
-        return
-    
-    #Add +1 to start and end to convert from 0-based to 1-based coordinates
-    # rmbase_df.iloc[:,1] = rmbase_df.iloc[:,1] + 1
-    # rmbase_df.iloc[:,2] = rmbase_df.iloc[:,2] + 1
+        return None
+
     # Create position token in RMBase dataframe for intersection by using column indexes
     rmbase_df["position_token"] = (
-        rmbase_df.iloc[:,0].astype(str) + ":" +
-        rmbase_df.iloc[:,1].astype(str) + ":" +  
-        rmbase_df.iloc[:,2].astype(str) + ":" +
-        rmbase_df.iloc[:,5].astype(str) + ":" +
+        rmbase_df.iloc[:, 0].astype(str) + ":" +
+        rmbase_df.iloc[:, 1].astype(str) + ":" +
+        rmbase_df.iloc[:, 2].astype(str) + ":" +
+        rmbase_df.iloc[:, 5].astype(str) + ":" +
         "a"
     )
 
@@ -705,16 +716,13 @@ def barplot_intersections_database(
     })
     intersection_df["Condition"] = intersection_df["Sample"].map(meta_dict)
 
-    # Ensure subfolder for this modification exists in 'statistics'
-    stats_folder = os.path.join(output_folder, "gene_basic_statistics")
-    modification_name = base_modification_type_dict[modification_code]
-    mod_folder = os.path.join(stats_folder, modification_name)
-    os.makedirs(mod_folder, exist_ok=True)
+    modification_name = moddict_mapping_reverse(modification_code)
+
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "legend.fontsize": 14, "xtick.labelsize": 14, "ytick.labelsize": 14})
 
-    # Barplot: Number of intersecting sites
-    plt.figure(figsize=(8, 6), facecolor="white")
+    # ---- Figure 1: Number of intersecting sites ----
+    fig_count = plt.figure(figsize=(8, 6), facecolor="white")
     palette = get_condition_palette(intersection_df["Condition"].tolist())
     # Catch warnings during plotting
     with warnings.catch_warnings():
@@ -735,15 +743,9 @@ def barplot_intersections_database(
     ax.set_facecolor('white')
     plt.xticks(rotation=45, ha='right')
     plt.tight_layout()
-    plt.savefig(
-        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )
 
-    # Barplot: Proportion of intersecting sites
-    plt.figure(figsize=(8, 6), facecolor="white")
+    # ---- Figure 2: Proportion of intersecting sites ----
+    fig_prop = plt.figure(figsize=(8, 6), facecolor="white")
     # Catch warnings during plotting
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -763,9 +765,21 @@ def barplot_intersections_database(
     ax2.set_facecolor('white')
     plt.xticks(rotation=45, ha='right')
     plt.tight_layout()
-    plt.savefig(
-        os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.png"),
-        format="png",
-        dpi=300,
-        bbox_inches="tight"
-    )
+
+    # Save the plots only if an output folder was provided
+    if output_folder:
+        stats_folder = os.path.join(output_folder, "gene_basic_statistics")
+        mod_folder = os.path.join(stats_folder, modification_name)
+        os.makedirs(mod_folder, exist_ok=True)
+        fig_count.savefig(
+            os.path.join(mod_folder, f"Modsite_RMBase_Intersection_{modification_name}.png"),
+            format="png",
+            dpi=300,
+            bbox_inches="tight"
+        )
+        fig_prop.savefig(
+            os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.png"),
+            format="png",
+            bbox_inches="tight"
+        )
+    return fig_count, fig_prop

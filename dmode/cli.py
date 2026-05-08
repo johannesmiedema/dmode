@@ -50,7 +50,12 @@ from dmode import (
     plot_top50_genes_with_most_number_of_significant_modifications,
     prepare_gene_body_coverage,
     metagene_body_coverage,
-    #generate_numberofreads_barplot
+    _append_positions_column,
+    _prepare_gene_annotation_lookup,
+    _prepare_transcript_annotation_lookup,
+    #generate_numberofreads_barplot,
+    moddict,
+    moddict_mapping,
 )
 
 ### Initialize logger
@@ -63,17 +68,7 @@ stream.setFormatter(formatter)
 
 
 # Global dictionary mapping modification type names to their base codes
-BASE_MODIFICATION_TYPE_DICT = {
-    "m6A": "a",
-    "Am": "69426", 
-    "Ino": "17596",
-    "pseU": "17802",
-    #"psU":"17802",
-    "Um": "19227",
-    "Gm": "19229",
-    "Cm": "19228",
-    "m5C": "m"
-}
+BASE_MODIFICATION_TYPE_DICT = moddict()
 
 def _generate_report_if_possible(output_folder: str):
     """
@@ -1311,22 +1306,22 @@ def gene_basic_statistics(args):
         #Only create UMAP and PCA if there are at least 2 samples per condition
         try:
             logger.info(f"PCA for {mod}")
-            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
         except Exception as e:
             logger.warning(f"Could not generate PCA plot for modification {mod} due to error: {e}")
         try:
             logger.info(f"UMAP for {mod}")
-            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="gene")
         except Exception as e:
             logger.warning(f"Could not generate UMAP plot for modification {mod} due to error: {e}")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Violin plot modification probability distribution {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
         
         if args.rmbase_database_file != "":
             logger.info(f"Generate intersection plots of modification sites with RMBase data for {mod}")
@@ -1337,7 +1332,7 @@ def gene_basic_statistics(args):
                 database_path_split = database_split[1]
                 rmbase_database[modification_of_split] = database_path_split
             logger.info(f"RMBase database: {rmbase_database}")
-            barplot_intersections_database(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification_code=possible_mod_code, output_folder=args.output_folder)    
+            barplot_intersections_database(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,rmbase_database=rmbase_database,modification=possible_mod_code, output_folder=args.output_folder)    
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -1487,17 +1482,17 @@ def transcript_basic_statistics(args):
         mod = moddict_formatted[possible_mod_code]
         if at_least_2_per_con:
             logger.info(f"PCA for {mod}")
-            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
             logger.info(f"UMAP for {mod}")
-            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Violin plot modification probability distribution for {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification_code=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -1988,128 +1983,6 @@ def gene_expression_and_modification_analysis(args):
                 logger.error("Top 50 genes plot could not be calculated from the data.")
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
-
-def _append_positions_column(df: pd.DataFrame, chrom_column: str = "chrom") -> pd.DataFrame:
-    """Ensure a positions column exists for annotation joins."""
-    if df is None or df.empty:
-        return df
-    required_cols = {chrom_column, "start", "end", "strand", "mod_type"}
-    if not required_cols.issubset(df.columns):
-        return df
-    df = df.copy()
-    df["positions"] = (
-        df[chrom_column].astype(str)
-        + ":"
-        + df["start"].astype(str)
-        + ":"
-        + df["end"].astype(str)
-        + ":"
-        + df["strand"].astype(str)
-        + ":"
-        + df["mod_type"].astype(str)
-    )
-    return df
-
-
-def _prepare_gene_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
-    """Create per-comparison gene annotation tables for volcano labeling."""
-    annotations = {}
-    if not gtf_file:
-        logger.warning("No GTF file provided; volcano annotations will omit gene names.")
-        return annotations
-
-    logger.info("Associate gene ids to significant differentially modified positions")
-    logger.info(f"Chosen GTF filepath: {gtf_file}")
-    gtf_df = gtf_to_df(gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'gene']
-
-    for comparison_key in dmode_obj.diff_gene_mod_comparisons_dict.keys():
-        cond_level,reference_level = comparison_key.split("_VS_")
-        annotation_df = diff_gene_mod_cond_extract_significant_genes(
-            dmode_obj=dmode_obj,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=alpha,
-            genes_only=True,
-            output_folder=output_folder,
-        )
-        annotations[comparison_key] = _append_positions_column(annotation_df)
-    return annotations
-
-
-def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_folder):
-    """Create per-comparison transcript annotation tables for volcano labeling."""
-    annotations = {}
-    if not gtf_file:
-        logger.warning("No GTF file provided; volcano annotations will omit transcript names.")
-        return annotations
-
-    logger.info("Associate transcript ids to significant differentially modified positions")
-    logger.info(f"Chosen GTF filepath: {gtf_file}")
-    gtf_df = gtf_to_df(gtf_file)
-    gtf_df = gtf_df[gtf_df['feature'] == 'transcript']
-
-    for comparison_key in dmode_obj.diff_transcript_mod_comparisons_dict.keys():
-        cond_level,reference_level = comparison_key.split("_VS_")
-        annotation_df = diff_transcript_mod_cond_extract_significant_transcripts(
-            dmode_obj=dmode_obj,
-            gtf_df=pd.DataFrame(gtf_df),
-            ref_level=reference_level,
-            cond_level=cond_level,
-            alpha=alpha,
-            genes_only=True,
-            output_folder=output_folder,
-        )
-        if annotation_df is None or annotation_df.empty:
-            annotations[comparison_key] = annotation_df
-            continue
-        annotation_df = annotation_df.copy()
-        transcript_ids = annotation_df["transcript_id"].fillna("").astype(str)
-        chrom_values = annotation_df["chrom"].fillna("").astype(str)
-        combined = transcript_ids.copy()
-        mask = transcript_ids != ""
-        combined.loc[mask] = transcript_ids.loc[mask] + "|" + chrom_values.loc[mask]
-        combined.loc[~mask] = chrom_values.loc[~mask]
-        annotation_df["chrom_token"] = combined
-
-        primary_annotations = _append_positions_column(
-            annotation_df,
-            chrom_column="chrom_token",
-        )
-
-        alternate_annotations = annotation_df[mask].copy()
-        alternate_annotations = _append_positions_column(
-            alternate_annotations,
-            chrom_column="transcript_id",
-        )
-
-        chromosome_annotations = _append_positions_column(
-            annotation_df,
-            chrom_column="chrom",
-        )
-
-        merged_annotations = pd.concat(
-            [primary_annotations, alternate_annotations, chromosome_annotations],
-            ignore_index=True,
-        ).drop_duplicates(subset="positions")
-
-        debug_cols = [
-            col
-            for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
-            if col in merged_annotations.columns
-        ]
-        if debug_cols:
-            print(
-                f"[DEBUG] Transcript annotations for {comparison_key} (first 5 rows):\n"
-                + merged_annotations[debug_cols]
-                .head()
-                .to_string(index=False)
-            )
-
-        annotations[comparison_key] = merged_annotations
-    return annotations
-    
     
     
 def initialize_transcript_expression_and_modification_analysis(args):
@@ -2254,8 +2127,8 @@ def initialize_transcript_expression_and_modification_analysis(args):
             if modification_codes:
                 filter_dmode_data_by_modification(DmodE_object, modification_codes)
 
-            # Continue with differential modification analysis and extraction
-            diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
+        # Continue with differential modification analysis and extraction
+        diff_transcript_mod_cond_extraction(dmode_obj=DmodE_object,output_folder=args.output_folder,correction_method=args.pvalue_correction)
 
     logger.info("Metadata for transcript modification\n")
     for data_file,condition,sample in zip(DmodE_object.diff_transcript_mod_data_files,DmodE_object.diff_transcript_mod_conditions,DmodE_object.diff_transcript_mod_samplenames):

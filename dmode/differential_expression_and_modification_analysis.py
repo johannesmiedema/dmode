@@ -6,40 +6,57 @@ import seaborn as sns
 import os
 import warnings
 from scipy.stats import linregress
-
+  
 def gene_expression_vs_modification_differcence_scatterplot(
         data_dict: dict,
-        output_dir: str,
+        output_dir: str = "",
         log2fc_threshold: float = 0,
         operational_level: str = 'genome'
-):  
+) -> dict:
     """
     Plots a scatterplot comparing gene expression and modification differences.
     Analysis needed to be done before running this function: 
     1.diff_genome_modification_condition_comparison
     2.diff_gene_expression_analysis
     The output_dir should be the directory where both analysis results are stored.
-    """    
 
+    Returns
+    -------
+    dict
+        Nested dictionary mapping modification type → plot name → Figure, e.g.:
+        {
+            'm6A': {
+                'combined':  <Figure>,
+                'nonsig':    <Figure>,
+                'exp_sig':   <Figure>,
+                'mod_sig':   <Figure>,
+                'all_sig':   <Figure>,
+            },
+            ...
+        }
+    """
     # Load data
     modification_df = data_dict.get('modification')
     expression_df = data_dict.get('expression')
     annotation_file = data_dict.get('annotation')
 
-    # Determine the modification type to filter on based on available types in the modification dataframe
-    available_mod_types = modification_df['mod_type'].unique()
-    
-    # All plots will be saved in a new directory in the outputdir
-    output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-    os.makedirs(output_dir, exist_ok=True)
+    # Determine entity name column and labels based on operational level
+    entity_name_col = 'transcript_name' if operational_level == 'transcriptome' else 'gene_name'
+    entity_label    = 'Transcript'      if operational_level == 'transcriptome' else 'Gene'
 
-    # Iterate over available modification types and create separate plots for each
+    available_mod_types = modification_df['mod_type'].unique()
+
+    if output_dir != "":
+        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
+        os.makedirs(output_dir, exist_ok=True)
+
+    figures = {}
+
     for modtype in available_mod_types:
-        # Filter modification dataframe for specific modification type
         modification_df_filtered = modification_df[modification_df['mod_type'] == modtype].copy()
 
+        # Build position tokens
         if operational_level == 'genome':
-            # Create position token for annotation and modification DataFrames
             annotation_file['positions'] = (
                 annotation_file['chrom'].astype(str) + ":" +
                 annotation_file['start'].astype(str) + ":" +
@@ -47,218 +64,7 @@ def gene_expression_vs_modification_differcence_scatterplot(
                 annotation_file['strand'].astype(str) + ":" +
                 annotation_file['mod_type'].astype(str)
             )
-
-            # Associate gene_names for modification positions based on annotation file
-            modification_df_filtered = modification_df_filtered.merge(
-                annotation_file[['positions', 'gene_name']],
-                on='positions',
-                how='left'
-            )
-
-                # Drop rows in modification_df where gene_name is NA
-            modification_df_filtered = modification_df_filtered.dropna(subset=['gene_name'])
-            
-            if len(modification_df_filtered) == 0:
-                print(f"WARNING: No modification data left for {modtype} after merging with annotations")
-                continue
-
-            # Merge modification and expression data only on gene_name
-            merged_df = pd.merge(
-                modification_df_filtered,
-                expression_df[['gene_name', 'log2FoldChange', 'padj']],
-                on='gene_name',
-                how='left',
-                suffixes=('_mod', '_exp')
-            ) 
-
-            # Add significance column: True if both padj_x and padj_y < 0.05
-            merged_df['all significance'] = (merged_df['padj_mod'] < 0.05) & (merged_df['padj_exp'] < 0.05)
-            merged_df['mod significance'] = (merged_df['padj_mod'] < 0.05)
-            merged_df['exp significance'] = (merged_df['padj_exp'] < 0.05) 
-
-            # Initialize Scatterplot, x= mod_freq_diff, y= log2FoldChange
-            plt.figure(figsize=(10, 8))
-            # Plot non-significant points in a stronger gray: non significant in modification testing AND non significant in gene expression 
-            sub_nonsig = merged_df[~merged_df['mod significance'] & ~merged_df['exp significance']]
-            if not sub_nonsig.empty:
-                plt.scatter(
-                    sub_nonsig['mod_freq_diff'],
-                    sub_nonsig['log2FoldChange'],
-                    c='#888888',  # Stronger gray
-                    alpha=0.15,
-                    label=f'(nonsig)',
-                    edgecolors='none',
-                    zorder=1
-                )
-
-            #Plot points which are only significant in gene expression, but not significant in differential modification testing
-            sub_exp_sig = merged_df[~merged_df['mod significance'] & merged_df['exp significance']]
-            if not sub_exp_sig.empty:
-                scatter = plt.scatter(
-                    sub_exp_sig['mod_freq_diff'],
-                    sub_exp_sig['log2FoldChange'],
-                    c="#E20C3A",
-                    alpha=0.15,
-                    label=f'(exp sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-
-            # Plot points which are only significant in differential modification testing, but not significant in gene expression
-            sub_mod_sig = merged_df[merged_df['mod significance'] & ~merged_df['exp significance']]
-            if not sub_mod_sig.empty:
-                scatter = plt.scatter(
-                    sub_mod_sig['mod_freq_diff'],
-                    sub_mod_sig['log2FoldChange'],
-                    c="#3A0CE2",
-                    alpha=0.15,
-                    label=f'(mod sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-            
-            # Plot all significant points with black (both in gene exp and mod freq signficant)
-            sub_sig = merged_df[merged_df['all significance']]
-            if not sub_sig.empty:
-                scatter = plt.scatter(
-                    sub_sig['mod_freq_diff'],
-                    sub_sig['log2FoldChange'],
-                    c="#000000",
-                    alpha=0.15,
-                    label=f'(all sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-
-            plt.axhline(0, color='grey', linestyle='--')
-            plt.axvline(0, color='grey', linestyle='--')
-            plt.title(f'Gene Expression vs. {modtype} Frequency Difference')
-            plt.xlabel(f'{modtype} Frequency Difference')
-            plt.ylabel('Log2 Fold Change in Gene Expression')
-            # Legend: significance categories (color codes)
-            significance_legend_elements = [
-                mlines.Line2D([], [], color='#888888', marker='o', linestyle='None', markersize=10, label='Non-significant'),
-                mlines.Line2D([], [], color='#3A0CE2', marker='o', linestyle='None', markersize=10, label='Mod significant only'),
-                mlines.Line2D([], [], color='#E20C3A', marker='o', linestyle='None', markersize=10, label='Exp significant only'),
-                mlines.Line2D([], [], color='#000000', marker='o', linestyle='None', markersize=10, label='Significant in both'),
-            ]
-            # Annotate top genes from each quadrant in the combined plot
-            merged_df_copy = merged_df.copy()
-            # Normalize coordinates to account for different scales
-            x_normalized = (merged_df_copy['mod_freq_diff'] - merged_df_copy['mod_freq_diff'].mean()) / merged_df_copy['mod_freq_diff'].std()
-            y_normalized = (merged_df_copy['log2FoldChange'] - merged_df_copy['log2FoldChange'].mean()) / merged_df_copy['log2FoldChange'].std()
-            merged_df_copy['distance_from_origin'] = np.sqrt(x_normalized**2 + y_normalized**2)
-            
-            # Define quadrants and get top 5 genes from each
-            quadrants_combined = [
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] > 0) & (merged_df_copy['log2FoldChange'] > 0)],  # Q1: both positive
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] < 0) & (merged_df_copy['log2FoldChange'] > 0)],  # Q2: mod negative, exp positive
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] < 0) & (merged_df_copy['log2FoldChange'] < 0)],  # Q3: both negative
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] > 0) & (merged_df_copy['log2FoldChange'] < 0)]   # Q4: mod positive, exp negative
-            ]
-            
-            # Annotate top 15 genes from each quadrant
-            for quad_df in quadrants_combined:
-                if not quad_df.empty:
-                    top_genes_in_quad = quad_df.nlargest(15, 'distance_from_origin')
-                    for _, point in top_genes_in_quad.iterrows():
-                        plt.annotate(
-                            point['gene_name'],
-                            (point['mod_freq_diff'], point['log2FoldChange']),
-                            xytext=(5, 5),  # offset in points
-                            textcoords='offset points',
-                            fontsize=7,
-                            alpha=0.9,
-                            arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
-                        )
-            
-            legend = plt.legend(handles=significance_legend_elements, title='Significances', loc='upper right')
-            legend.get_frame().set_facecolor('none')
-            legend.get_frame().set_edgecolor('none')
-            plt.tight_layout()
-            
-            # Store the axis limits from the combined plot for consistent scaling
-            x_limits = plt.xlim()
-            y_limits = plt.ylim()
-            
-            #Save the plot in a directory named after the modification type, create new directory if it does not exist
-            mod_output_dir = os.path.join(output_dir, modtype)
-            os.makedirs(mod_output_dir, exist_ok=True)
-            plt.savefig(os.path.join(mod_output_dir, f'gene_expression_vs_{modtype}_difference_scatterplot_combined.png'))
-            plt.close()
-            
-            # Save the merged dataframe as CSV for HTML report
-            merged_df.to_csv(os.path.join(mod_output_dir, f'gene_expression_vs_{modtype}_difference_data.csv'), index=False)
-
-            # Create individual plots for each significance category
-            categories = [
-                ('nonsig', sub_nonsig, '#888888', 'Non-significant'),
-                ('exp_sig', sub_exp_sig, '#E20C3A', 'Expression significant only'),
-                ('mod_sig', sub_mod_sig, '#3A0CE2', 'Modification significant only'),
-                ('all_sig', sub_sig, '#000000', 'Significant in both')
-            ]
-            
-            for cat_name, cat_data, color, title in categories:
-                if not cat_data.empty:
-                    plt.figure(figsize=(10, 8))
-                    plt.scatter(
-                        cat_data['mod_freq_diff'],
-                        cat_data['log2FoldChange'],
-                        c=color,
-                        alpha=0.6,
-                        edgecolors='none',
-                        zorder=2
-                    )
-                    
-                    # Calculate distance from origin and annotate top genes from each quadrant
-                    cat_data_copy = cat_data.copy()
-                    # Normalize coordinates to account for different scales
-                    x_normalized = (cat_data_copy['mod_freq_diff'] - cat_data_copy['mod_freq_diff'].mean()) / cat_data_copy['mod_freq_diff'].std()
-                    y_normalized = (cat_data_copy['log2FoldChange'] - cat_data_copy['log2FoldChange'].mean()) / cat_data_copy['log2FoldChange'].std()
-                    cat_data_copy['distance_from_origin'] = np.sqrt(x_normalized**2 + y_normalized**2)
-                    
-                    # Define quadrants and get top 5 genes from each
-                    quadrants_cat = [
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] > 0) & (cat_data_copy['log2FoldChange'] > 0)],  # Q1: both positive
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] < 0) & (cat_data_copy['log2FoldChange'] > 0)],  # Q2: mod negative, exp positive
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] < 0) & (cat_data_copy['log2FoldChange'] < 0)],  # Q3: both negative
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] > 0) & (cat_data_copy['log2FoldChange'] < 0)]   # Q4: mod positive, exp negative
-                    ]
-                    
-                    # Annotate top 15 genes from each quadrant
-                    for quad_df in quadrants_cat:
-                        if not quad_df.empty:
-                            top_genes_in_quad = quad_df.nlargest(15, 'distance_from_origin')
-                            for _, point in top_genes_in_quad.iterrows():
-                                plt.annotate(
-                                    point['gene_name'],
-                                    (point['mod_freq_diff'], point['log2FoldChange']),
-                                    xytext=(5, 5),  # offset in points
-                                    textcoords='offset points',
-                                    fontsize=7,
-                                    alpha=0.9,
-                                    arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
-                                )
-                    
-                    plt.axhline(0, color='grey', linestyle='--')
-                    plt.axvline(0, color='grey', linestyle='--')
-                    plt.title(f'Gene Expression vs. {modtype} Frequency Difference - {title}')
-                    plt.xlabel(f'{modtype} Frequency Difference')
-                    plt.ylabel('Log2 Fold Change in Gene Expression')
-                    
-                    # Use the same axis limits as the combined plot
-                    plt.xlim(x_limits)
-                    plt.ylim(y_limits)
-                    
-                    plt.tight_layout()
-                    # Save the plot in a directory named after the modification type, create new directory if it does not exist
-                    mod_output_dir = os.path.join(output_dir, modtype)
-                    os.makedirs(mod_output_dir, exist_ok=True)
-                    plt.savefig(os.path.join(mod_output_dir, f'gene_expression_vs_{modtype}_difference_scatterplot_{cat_name}.png'))
-                    plt.close()
-
-        if operational_level == 'transcriptome':
-            # Create position token for annotation and modification DataFrames
+        else:  # transcriptome
             annotation_file['positions'] = (
                 annotation_file['transcript_id'].astype(str) + ":" +
                 annotation_file['start'].astype(str) + ":" +
@@ -266,8 +72,6 @@ def gene_expression_vs_modification_differcence_scatterplot(
                 annotation_file['strand'].astype(str) + ":" +
                 annotation_file['mod_type'].astype(str)
             )
-
-            # Reformat modification_df_filter column 'positions', concatenate strings from columns: id + ":" + start + ":" + end + ":" + strand + ":" + mod_type, id column only take the string until first "|"
             modification_df_filtered['positions'] = (
                 modification_df_filtered['id'].str.split('|').str[0] + ":" +
                 modification_df_filtered['start'].astype(str) + ":" +
@@ -276,226 +80,166 @@ def gene_expression_vs_modification_differcence_scatterplot(
                 modification_df_filtered['mod_type'].astype(str)
             )
 
-            # Associate gene_names for modification positions based on annotation file
-            modification_df_filtered = modification_df_filtered.merge(
-                annotation_file[['positions', 'transcript_name']],
-                on='positions',
-                how='left'
-            )
+        # Associate entity names for modification positions
+        modification_df_filtered = modification_df_filtered.merge(
+            annotation_file[['positions', entity_name_col]],
+            on='positions',
+            how='left'
+        )
+        modification_df_filtered = modification_df_filtered.dropna(subset=[entity_name_col])
 
+        if len(modification_df_filtered) == 0:
+            print(f"WARNING: No modification data left for {modtype} after merging with annotations")
+            continue
 
-                # Drop rows in modification_df where gene_name is NA
-            modification_df_filtered = modification_df_filtered.dropna(subset=['transcript_name'])
-            
-            if len(modification_df_filtered) == 0:
-                print(f"WARNING: No modification data left for {modtype} after merging with annotations")
-                continue
+        # Merge with expression data
+        merged_df = pd.merge(
+            modification_df_filtered,
+            expression_df[[entity_name_col, 'log2FoldChange', 'padj']],
+            on=entity_name_col,
+            how='left',
+            suffixes=('_mod', '_exp')
+        )
 
-            # Merge modification and expression data only on gene_name
-            merged_df = pd.merge(
-                modification_df_filtered,
-                expression_df[['transcript_name', 'log2FoldChange', 'padj']],
-                on='transcript_name',
-                how='left',
-                suffixes=('_mod', '_exp')
-            ) 
+        # Significance flags
+        merged_df['all significance'] = (merged_df['padj_mod'] < 0.05) & (merged_df['padj_exp'] < 0.05)
+        merged_df['mod significance'] = (merged_df['padj_mod'] < 0.05)
+        merged_df['exp significance'] = (merged_df['padj_exp'] < 0.05)
 
-            # Add significance column: True if both padj_x and padj_y < 0.05
-            merged_df['all significance'] = (merged_df['padj_mod'] < 0.05) & (merged_df['padj_exp'] < 0.05)
-            merged_df['mod significance'] = (merged_df['padj_mod'] < 0.05)
-            merged_df['exp significance'] = (merged_df['padj_exp'] < 0.05) 
+        # Significance subsets
+        sub_nonsig  = merged_df[~merged_df['mod significance'] & ~merged_df['exp significance']]
+        sub_exp_sig = merged_df[~merged_df['mod significance'] &  merged_df['exp significance']]
+        sub_mod_sig = merged_df[ merged_df['mod significance'] & ~merged_df['exp significance']]
+        sub_sig     = merged_df[ merged_df['all significance']]
 
-            # Initialize Scatterplot, x= mod_freq_diff, y= log2FoldChange
-            plt.figure(figsize=(10, 8))
-            # Plot non-significant points in a stronger gray: non significant in modification testing AND non significant in gene expression 
-            sub_nonsig = merged_df[~merged_df['mod significance'] & ~merged_df['exp significance']]
-            if not sub_nonsig.empty:
-                plt.scatter(
-                    sub_nonsig['mod_freq_diff'],
-                    sub_nonsig['log2FoldChange'],
-                    c='#888888',  # Stronger gray
-                    alpha=0.15,
-                    label=f'(nonsig)',
-                    edgecolors='none',
-                    zorder=1
+        # ── helper: annotate top-N points per quadrant ──────────────────────
+        def _annotate_quadrants(ax, df, name_col, n=15):
+            df = df.copy()
+            x_std = df['mod_freq_diff'].std()
+            y_std = df['log2FoldChange'].std()
+            if x_std > 0 and y_std > 0:
+                df['distance_from_origin'] = np.sqrt(
+                    ((df['mod_freq_diff']  - df['mod_freq_diff'].mean())  / x_std) ** 2 +
+                    ((df['log2FoldChange'] - df['log2FoldChange'].mean()) / y_std) ** 2
                 )
+            else:
+                df['distance_from_origin'] = 0.0
 
-            #Plot points which are only significant in gene expression, but not significant in differential modification testing
-            sub_exp_sig = merged_df[~merged_df['mod significance'] & merged_df['exp significance']]
-            if not sub_exp_sig.empty:
-                scatter = plt.scatter(
-                    sub_exp_sig['mod_freq_diff'],
-                    sub_exp_sig['log2FoldChange'],
-                    c="#E20C3A",
-                    alpha=0.15,
-                    label=f'(exp sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-
-            # Plot points which are only significant in differential modification testing, but not significant in gene expression
-            sub_mod_sig = merged_df[merged_df['mod significance'] & ~merged_df['exp significance']]
-            if not sub_mod_sig.empty:
-                scatter = plt.scatter(
-                    sub_mod_sig['mod_freq_diff'],
-                    sub_mod_sig['log2FoldChange'],
-                    c="#3A0CE2",
-                    alpha=0.15,
-                    label=f'(mod sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-            
-            # Plot all significant points with black (both in gene exp and mod freq signficant)
-            sub_sig = merged_df[merged_df['all significance']]
-            if not sub_sig.empty:
-                scatter = plt.scatter(
-                    sub_sig['mod_freq_diff'],
-                    sub_sig['log2FoldChange'],
-                    c="#000000",
-                    alpha=0.15,
-                    label=f'(all sig)',
-                    edgecolors='none',
-                    zorder=2
-                )
-
-            plt.axhline(0, color='grey', linestyle='--')
-            plt.axvline(0, color='grey', linestyle='--')
-            plt.title(f'Transcript Expression vs. {modtype} Frequency Difference')
-            plt.xlabel(f'{modtype} Frequency Difference')
-            plt.ylabel('Log2 Fold Change in Transcript Expression')
-            # Legend: significance categories (color codes)
-            significance_legend_elements = [
-                mlines.Line2D([], [], color='#888888', marker='o', linestyle='None', markersize=10, label='Non-significant'),
-                mlines.Line2D([], [], color='#3A0CE2', marker='o', linestyle='None', markersize=10, label='Mod significant only'),
-                mlines.Line2D([], [], color='#E20C3A', marker='o', linestyle='None', markersize=10, label='Exp significant only'),
-                mlines.Line2D([], [], color='#000000', marker='o', linestyle='None', markersize=10, label='Significant in both'),
+            quads = [
+                df[(df['mod_freq_diff'] > 0) & (df['log2FoldChange'] > 0)],
+                df[(df['mod_freq_diff'] < 0) & (df['log2FoldChange'] > 0)],
+                df[(df['mod_freq_diff'] < 0) & (df['log2FoldChange'] < 0)],
+                df[(df['mod_freq_diff'] > 0) & (df['log2FoldChange'] < 0)],
             ]
-            # Annotate top genes from each quadrant in the combined plot
-            merged_df_copy = merged_df.copy()
-            # Normalize coordinates to account for different scales
-            x_normalized = (merged_df_copy['mod_freq_diff'] - merged_df_copy['mod_freq_diff'].mean()) / merged_df_copy['mod_freq_diff'].std()
-            y_normalized = (merged_df_copy['log2FoldChange'] - merged_df_copy['log2FoldChange'].mean()) / merged_df_copy['log2FoldChange'].std()
-            merged_df_copy['distance_from_origin'] = np.sqrt(x_normalized**2 + y_normalized**2)
-            
-            # Define quadrants and get top 5 genes from each
-            quadrants_combined = [
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] > 0) & (merged_df_copy['log2FoldChange'] > 0)],  # Q1: both positive
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] < 0) & (merged_df_copy['log2FoldChange'] > 0)],  # Q2: mod negative, exp positive
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] < 0) & (merged_df_copy['log2FoldChange'] < 0)],  # Q3: both negative
-                merged_df_copy[(merged_df_copy['mod_freq_diff'] > 0) & (merged_df_copy['log2FoldChange'] < 0)]   # Q4: mod positive, exp negative
-            ]
-            
-            # Annotate top 15 genes from each quadrant
-            for quad_df in quadrants_combined:
-                if not quad_df.empty:
-                    top_genes_in_quad = quad_df.nlargest(15, 'distance_from_origin')
-                    for _, point in top_genes_in_quad.iterrows():
-                        plt.annotate(
-                            point['transcript_name'],
+            for quad in quads:
+                if not quad.empty:
+                    for _, point in quad.nlargest(n, 'distance_from_origin').iterrows():
+                        ax.annotate(
+                            point[name_col],
                             (point['mod_freq_diff'], point['log2FoldChange']),
-                            xytext=(5, 5),  # offset in points
+                            xytext=(5, 5),
                             textcoords='offset points',
                             fontsize=7,
                             alpha=0.9,
                             arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
                         )
-            
-            legend = plt.legend(handles=significance_legend_elements, title='Significances', loc='upper right')
-            legend.get_frame().set_facecolor('none')
-            legend.get_frame().set_edgecolor('none')
-            plt.tight_layout()
-            
-            # Store the axis limits from the combined plot for consistent scaling
-            x_limits = plt.xlim()
-            y_limits = plt.ylim()
-            
-            #Save the plot in a directory named after the modification type, create new directory if it does not exist
+
+        # ── helper: shared axis decoration ──────────────────────────────────
+        def _decorate_ax(ax, title_suffix=''):
+            ax.axhline(0, color='grey', linestyle='--')
+            ax.axvline(0, color='grey', linestyle='--')
+            ax.set_title(f'{entity_label} Expression vs. {modtype} Frequency Difference{title_suffix}')
+            ax.set_xlabel(f'{modtype} Frequency Difference')
+            ax.set_ylabel(f'Log2 Fold Change in {entity_label} Expression')
+
+        # ── legend elements (shared) ─────────────────────────────────────────
+        significance_legend_elements = [
+            mlines.Line2D([], [], color='#888888', marker='o', linestyle='None', markersize=10, label='Non-significant'),
+            mlines.Line2D([], [], color='#3A0CE2', marker='o', linestyle='None', markersize=10, label='Mod significant only'),
+            mlines.Line2D([], [], color='#E20C3A', marker='o', linestyle='None', markersize=10, label='Exp significant only'),
+            mlines.Line2D([], [], color='#000000', marker='o', linestyle='None', markersize=10, label='Significant in both'),
+        ]
+
+        if output_dir != "":
             mod_output_dir = os.path.join(output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
-            plt.savefig(os.path.join(mod_output_dir, f'transcript_expression_vs_{modtype}_difference_scatterplot_combined.png'))
-            plt.close()
-            
-            # Save the merged dataframe as CSV for HTML report
-            merged_df.to_csv(os.path.join(mod_output_dir, f'transcript_expression_vs_{modtype}_difference_data.csv'), index=False)
 
-            # Create individual plots for each significance category
-            categories = [
-                ('nonsig', sub_nonsig, '#888888', 'Non-significant'),
-                ('exp_sig', sub_exp_sig, '#E20C3A', 'Expression significant only'),
-                ('mod_sig', sub_mod_sig, '#3A0CE2', 'Modification significant only'),
-                ('all_sig', sub_sig, '#000000', 'Significant in both')
-            ]
-            
-            for cat_name, cat_data, color, title in categories:
-                if not cat_data.empty:
-                    plt.figure(figsize=(10, 8))
-                    plt.scatter(
-                        cat_data['mod_freq_diff'],
-                        cat_data['log2FoldChange'],
-                        c=color,
-                        alpha=0.6,
-                        edgecolors='none',
-                        zorder=2
-                    )
-                    
-                    # Calculate distance from origin and annotate top genes from each quadrant
-                    cat_data_copy = cat_data.copy()
-                    # Normalize coordinates to account for different scales
-                    x_normalized = (cat_data_copy['mod_freq_diff'] - cat_data_copy['mod_freq_diff'].mean()) / cat_data_copy['mod_freq_diff'].std()
-                    y_normalized = (cat_data_copy['log2FoldChange'] - cat_data_copy['log2FoldChange'].mean()) / cat_data_copy['log2FoldChange'].std()
-                    cat_data_copy['distance_from_origin'] = np.sqrt(x_normalized**2 + y_normalized**2)
-                    
-                    # Define quadrants and get top 5 genes from each
-                    quadrants_cat = [
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] > 0) & (cat_data_copy['log2FoldChange'] > 0)],  # Q1: both positive
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] < 0) & (cat_data_copy['log2FoldChange'] > 0)],  # Q2: mod negative, exp positive
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] < 0) & (cat_data_copy['log2FoldChange'] < 0)],  # Q3: both negative
-                        cat_data_copy[(cat_data_copy['mod_freq_diff'] > 0) & (cat_data_copy['log2FoldChange'] < 0)]   # Q4: mod positive, exp negative
-                    ]
-                    
-                    # Annotate top 15 genes from each quadrant
-                    for quad_df in quadrants_cat:
-                        if not quad_df.empty:
-                            top_genes_in_quad = quad_df.nlargest(15, 'distance_from_origin')
-                            for _, point in top_genes_in_quad.iterrows():
-                                plt.annotate(
-                                    point['transcript_name'],
-                                    (point['mod_freq_diff'], point['log2FoldChange']),
-                                    xytext=(5, 5),  # offset in points
-                                    textcoords='offset points',
-                                    fontsize=7,
-                                    alpha=0.9,
-                                    arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
-                                )
-                    
-                    plt.axhline(0, color='grey', linestyle='--')
-                    plt.axvline(0, color='grey', linestyle='--')
-                    plt.title(f'Transcript Expression vs. {modtype} Frequency Difference - {title}')
-                    plt.xlabel(f'{modtype} Frequency Difference')
-                    plt.ylabel('Log2 Fold Change in Transcript Expression')
+        figures[modtype] = {}
 
-                    # Use the same axis limits as the combined plot
-                    plt.xlim(x_limits)
-                    plt.ylim(y_limits)
-                    
-                    plt.tight_layout()
-                    # Save the plot in a directory named after the modification type, create new directory if it does not exist
-                    mod_output_dir = os.path.join(output_dir, modtype)
-                    os.makedirs(mod_output_dir, exist_ok=True)
-                    plt.savefig(os.path.join(mod_output_dir, f'transcript_expression_vs_{modtype}_difference_scatterplot_{cat_name}.png'))
-                    plt.close()
-            
-            
+        # ── combined plot ────────────────────────────────────────────────────
+        fig, ax = plt.subplots(figsize=(10, 8))
 
+        for subset, color, alpha, zorder in [
+            (sub_nonsig,  '#888888', 0.15, 1),
+            (sub_exp_sig, '#E20C3A', 0.15, 2),
+            (sub_mod_sig, '#3A0CE2', 0.15, 2),
+            (sub_sig,     '#000000', 0.15, 2),
+        ]:
+            if not subset.empty:
+                ax.scatter(
+                    subset['mod_freq_diff'], subset['log2FoldChange'],
+                    c=color, alpha=alpha, edgecolors='none', zorder=zorder
+                )
+
+        _annotate_quadrants(ax, merged_df, entity_name_col)
+        _decorate_ax(ax)
+
+        legend = ax.legend(handles=significance_legend_elements, title='Significances', loc='upper right')
+        legend.get_frame().set_facecolor('none')
+        legend.get_frame().set_edgecolor('none')
+        fig.tight_layout()
+
+        # Capture axis limits for consistent scaling across category plots
+        x_limits = ax.get_xlim()
+        y_limits = ax.get_ylim()
+
+        prefix = 'transcript' if operational_level == 'transcriptome' else 'gene'
+        if output_dir != "":
+            fig.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_combined.png'))
+        figures[modtype]['combined'] = fig
+
+        # Save merged data for HTML report
+        if output_dir != "":
+            merged_df.to_csv(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_data.csv'), index=False)
+
+        # ── individual category plots ────────────────────────────────────────
+        categories = [
+            ('nonsig',  sub_nonsig,  '#888888', 'Non-significant'),
+            ('exp_sig', sub_exp_sig, '#E20C3A', 'Expression significant only'),
+            ('mod_sig', sub_mod_sig, '#3A0CE2', 'Modification significant only'),
+            ('all_sig', sub_sig,     '#000000', 'Significant in both'),
+        ]
+
+        for cat_name, cat_data, color, cat_title in categories:
+            if cat_data.empty:
+                continue
+
+            fig_cat, ax_cat = plt.subplots(figsize=(10, 8))
+            ax_cat.scatter(
+                cat_data['mod_freq_diff'], cat_data['log2FoldChange'],
+                c=color, alpha=0.6, edgecolors='none', zorder=2
+            )
+
+            _annotate_quadrants(ax_cat, cat_data, entity_name_col)
+            _decorate_ax(ax_cat, title_suffix=f' - {cat_title}')
+
+            ax_cat.set_xlim(x_limits)
+            ax_cat.set_ylim(y_limits)
+            fig_cat.tight_layout()
+
+            if output_dir != "":
+                fig_cat.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_{cat_name}.png'))
+            figures[modtype][cat_name] = fig_cat
+
+    return figures            
+            
 
 def expression_modification_correlation_scatterplot(
         data_dict: dict,
-        output_dir: str,
+        output_dir: str = "",
         log2fc_threshold: float = 0,
         operational_level: str = 'genome'
-):
-
+) -> dict:
     """
     Plots a scatterplot comparing expression and modification differences per quadrant,
     only for significant genes/transcripts and modifications (padj < 0.05).
@@ -516,6 +260,12 @@ def expression_modification_correlation_scatterplot(
         Log2 fold change threshold (default: 0)
     operational_level : str
         Either 'genome' for gene-level or 'transcriptome' for transcript-level analysis
+
+    Returns
+    -------
+    dict
+        Dictionary mapping modification type strings to their corresponding matplotlib Figure objects,
+        e.g. {'m6A': <Figure>, 'psi': <Figure>}
     """
     # Load data
     modification_df = data_dict.get('modification')
@@ -530,8 +280,11 @@ def expression_modification_correlation_scatterplot(
     available_mod_types = modification_df['mod_type'].unique()
     
     # All plots will be saved in a new directory in the outputdir
-    output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-    os.makedirs(output_dir, exist_ok=True)
+    if output_dir != "":
+        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
+        os.makedirs(output_dir, exist_ok=True)
+
+    figures = {}
 
     # Iterate over available modification types and create separate plots for each
     for modtype in available_mod_types:
@@ -614,14 +367,14 @@ def expression_modification_correlation_scatterplot(
         # Scientific color palette for quadrants (colorblind-friendly)
         colors = ['#0072B2', '#009E73', '#E69F00', '#D55E00']  # Blue, Green, Orange, Red
         
-        plt.figure(figsize=(12, 10))
+        fig, ax = plt.subplots(figsize=(12, 10))
         
         # Plot all points, colored by quadrant, and perform regression analysis
         for idx, quad in enumerate(quadrants):
             quad_df = sig_df[quad['cond']]
             if not quad_df.empty:
                 # Scatter plot for this quadrant
-                plt.scatter(
+                ax.scatter(
                     quad_df['mod_freq_diff'],
                     quad_df['log2FoldChange'],
                     c=colors[idx],
@@ -636,6 +389,10 @@ def expression_modification_correlation_scatterplot(
                 y = quad_df['log2FoldChange']
                 
                 # Check if we have enough data points and sufficient variance for regression
+                corners = [(0.01, 0.99), (0.99, 0.99), (0.01, 0.01), (0.99, 0.01)]
+                va = 'top' if corners[idx][1] > 0.5 else 'bottom'
+                ha = 'left' if corners[idx][0] < 0.5 else 'right'
+
                 if len(x) >= 3 and x.std() > 0 and y.std() > 0:
                     try:
                         # Suppress runtime warnings from linregress (handles edge cases internally)
@@ -647,44 +404,36 @@ def expression_modification_correlation_scatterplot(
                         if np.isfinite(slope) and np.isfinite(intercept) and np.isfinite(r_value):
                             x_vals = np.array([x.min(), x.max()])
                             y_vals = intercept + slope * x_vals
-                            plt.plot(x_vals, y_vals, color='black', linestyle='-', linewidth=2, 
+                            ax.plot(x_vals, y_vals, color='black', linestyle='-', linewidth=2, 
                                     label=f'Regression ({quad["title"]})', zorder=3)
                             
                             # Format p-value string
                             p_str = f"{p_value:.5f}" if p_value < 0.01 else f"{p_value:.2f}"
                             
-                            # Place annotation for each quadrant in the corners
-                            corners = [(0.01, 0.99), (0.99, 0.99), (0.01, 0.01), (0.99, 0.01)]
-                            plt.text(corners[idx][0], corners[idx][1],
+                            ax.text(corners[idx][0], corners[idx][1],
                                     f"{quad['title']}\nr = {r_value:.2f}\np = {p_str}",
-                                    transform=plt.gca().transAxes,
-                                    verticalalignment='top' if corners[idx][1] > 0.5 else 'bottom',
-                                    horizontalalignment='left' if corners[idx][0] < 0.5 else 'right')
+                                    transform=ax.transAxes,
+                                    verticalalignment=va,
+                                    horizontalalignment=ha)
                         else:
-                            # If regression results are invalid, just show the quadrant title
-                            corners = [(0.01, 0.99), (0.99, 0.99), (0.01, 0.01), (0.99, 0.01)]
-                            plt.text(corners[idx][0], corners[idx][1],
+                            ax.text(corners[idx][0], corners[idx][1],
                                     f"{quad['title']}\n(insufficient variance)",
-                                    transform=plt.gca().transAxes,
-                                    verticalalignment='top' if corners[idx][1] > 0.5 else 'bottom',
-                                    horizontalalignment='left' if corners[idx][0] < 0.5 else 'right')
+                                    transform=ax.transAxes,
+                                    verticalalignment=va,
+                                    horizontalalignment=ha)
                     except Exception as e:
-                        # Handle any unexpected errors gracefully
                         print(f"Warning: Could not compute regression for {quad['title']}: {e}")
-                        corners = [(0.01, 0.99), (0.99, 0.99), (0.01, 0.01), (0.99, 0.01)]
-                        plt.text(corners[idx][0], corners[idx][1],
+                        ax.text(corners[idx][0], corners[idx][1],
                                 f"{quad['title']}\n(regression failed)",
-                                transform=plt.gca().transAxes,
-                                verticalalignment='top' if corners[idx][1] > 0.5 else 'bottom',
-                                horizontalalignment='left' if corners[idx][0] < 0.5 else 'right')
+                                transform=ax.transAxes,
+                                verticalalignment=va,
+                                horizontalalignment=ha)
                 else:
-                    # Not enough data or variance for regression
-                    corners = [(0.01, 0.99), (0.99, 0.99), (0.01, 0.01), (0.99, 0.01)]
-                    plt.text(corners[idx][0], corners[idx][1],
+                    ax.text(corners[idx][0], corners[idx][1],
                             f"{quad['title']}\n(n={len(x)})",
-                            transform=plt.gca().transAxes,
-                            verticalalignment='top' if corners[idx][1] > 0.5 else 'bottom',
-                            horizontalalignment='left' if corners[idx][0] < 0.5 else 'right')
+                            transform=ax.transAxes,
+                            verticalalignment=va,
+                            horizontalalignment=ha)
         
         # Annotate top entities from each quadrant in the correlation plot
         sig_df_copy = sig_df.copy()
@@ -707,7 +456,7 @@ def expression_modification_correlation_scatterplot(
             if not quad_df.empty:
                 top_entities = quad_df.nlargest(15, 'distance_from_origin')
                 for _, point in top_entities.iterrows():
-                    plt.annotate(
+                    ax.annotate(
                         point[entity_name_col],
                         (point['mod_freq_diff'], point['log2FoldChange']),
                         xytext=(5, 5),
@@ -718,34 +467,36 @@ def expression_modification_correlation_scatterplot(
                     )
         
         # Add reference lines and labels
-        plt.axhline(0, color='grey', linestyle='--')
-        plt.axvline(0, color='grey', linestyle='--')
-        plt.title(f'{entity_label} Expression vs. {modtype} Difference - Correlations')
-        plt.xlabel(f'{modtype} Frequency Difference')
-        plt.ylabel(f'Log2 Fold Change in {entity_label} Expression')
+        ax.axhline(0, color='grey', linestyle='--')
+        ax.axvline(0, color='grey', linestyle='--')
+        ax.set_title(f'{entity_label} Expression vs. {modtype} Difference - Correlations')
+        ax.set_xlabel(f'{modtype} Frequency Difference')
+        ax.set_ylabel(f'Log2 Fold Change in {entity_label} Expression')
         
         # Legend for quadrants (colors) - outside plot
         quad_legend = [mlines.Line2D([], [], color=colors[i], marker='o', linestyle='None', 
                                      markersize=10, label=quadrants[i]['title']) for i in range(4)]
-        legend = plt.legend(handles=quad_legend, title='Quadrant', loc='upper left', bbox_to_anchor=(1.02, 1))
+        legend = ax.legend(handles=quad_legend, title='Quadrant', loc='upper left', bbox_to_anchor=(1.02, 1))
         legend.get_frame().set_facecolor('none')
         legend.get_frame().set_edgecolor('none')
-        plt.tight_layout()
+        fig.tight_layout()
         
         # Save the plot
-        mod_output_dir = os.path.join(output_dir, modtype)
-        os.makedirs(mod_output_dir, exist_ok=True)
-        filename = f'{operational_level}_expression_{modtype}_correlation_quadrants_single.png'
-        plt.savefig(os.path.join(mod_output_dir, filename))
-        plt.close()
+        if output_dir != "":
+            mod_output_dir = os.path.join(output_dir, modtype)
+            os.makedirs(mod_output_dir, exist_ok=True)
+            filename = f'{operational_level}_expression_{modtype}_correlation_quadrants_single.png'
+            fig.savefig(os.path.join(mod_output_dir, filename))
+        figures[modtype] = fig
 
+    return figures
 
 
 def plot_top50_genes_with_most_number_of_significant_modifications(
     data_dict: dict,
-    output_dir: str,
+    output_dir: str = "",
     operational_level: str = 'genome'
-):
+) -> dict:
     """
     Plots the top genes/transcripts with the most number of significant modifications.
     Creates a cleaner visualization focusing on the most important entities.
@@ -758,6 +509,12 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         Directory to save output plots
     operational_level : str
         Either 'genome' for gene-level or 'transcriptome' for transcript-level analysis
+
+    Returns
+    -------
+    dict
+        Dictionary mapping modification type strings to their corresponding matplotlib Figure objects,
+        e.g. {'m6A': <Figure>, 'psi': <Figure>}
     """
     # Load data
     modification_df = data_dict.get('modification')
@@ -773,8 +530,11 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
     available_mod_types = modification_df['mod_type'].unique()
     
     # All plots will be saved in a new directory in the outputdir
-    output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-    os.makedirs(output_dir, exist_ok=True)
+    if output_dir != "":
+        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
+        os.makedirs(output_dir, exist_ok=True)
+
+    figures = {}
 
     # Iterate over available modification types and create separate plots for each
     for modtype in available_mod_types:
@@ -854,11 +614,11 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         top_df = top_df.merge(sig_mod_counts, on=entity_name_col, how='left')
         
         # Create a more sophisticated plot
-        plt.figure(figsize=(14, 10))
+        fig, ax = plt.subplots(figsize=(14, 10))
         
         # Create a scatter plot with color representing modification count
         # Use a color gradient based on modification count
-        scatter = plt.scatter(
+        scatter = ax.scatter(
             top_df['mod_freq_diff'],
             top_df['log2FoldChange'],
             s=100,  # Fixed point size for all points
@@ -870,7 +630,7 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         )
         
         # Add colorbar to show modification count scale
-        cbar = plt.colorbar(scatter, shrink=0.8)
+        cbar = fig.colorbar(scatter, ax=ax, shrink=0.8)
         cbar.set_label('Number of Significant Modifications', rotation=270, labelpad=20)
         
         # Create a summary table of top entities and show it as text
@@ -880,7 +640,7 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
             summary_text += f"{idx:2d}. {row[entity_name_col]} ({row['significant_mod_count']} mods)\n"
         
         # Add text box with top entities summary
-        plt.text(0.02, 0.98, summary_text, transform=plt.gca().transAxes, 
+        ax.text(0.02, 0.98, summary_text, transform=ax.transAxes, 
                 verticalalignment='top', fontsize=9, 
                 bbox=dict(boxstyle='round,pad=0.5', facecolor='white', alpha=0.8, edgecolor='gray'))
         
@@ -905,7 +665,7 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
                 offset_y = 10 if extreme_point['log2FoldChange'] >= 0 else -10
                 ha = 'left' if extreme_point['mod_freq_diff'] >= 0 else 'right'
                 
-                plt.annotate(
+                ax.annotate(
                     f'#{rank} {entity}\n({mod_count} mods)',
                     (extreme_point['mod_freq_diff'], extreme_point['log2FoldChange']),
                     xytext=(offset_x, offset_y),
@@ -918,18 +678,22 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
                     arrowprops=dict(arrowstyle='->', color='black', alpha=0.8, lw=1.5)
                 )
         
-        plt.axhline(0, color='grey', linestyle='--', alpha=0.7)
-        plt.axvline(0, color='grey', linestyle='--', alpha=0.7)
-        plt.title(f'Top 30 {entity_label_plural} with Most Significant {modtype} Modifications', fontsize=14, pad=20)
-        plt.xlabel(f'{modtype} Frequency Difference', fontsize=12)
-        plt.ylabel(f'Log2 Fold Change in {entity_label} Expression', fontsize=12)
+        ax.axhline(0, color='grey', linestyle='--', alpha=0.7)
+        ax.axvline(0, color='grey', linestyle='--', alpha=0.7)
+        ax.set_title(f'Top 30 {entity_label_plural} with Most Significant {modtype} Modifications', fontsize=14, pad=20)
+        ax.set_xlabel(f'{modtype} Frequency Difference', fontsize=12)
+        ax.set_ylabel(f'Log2 Fold Change in {entity_label} Expression', fontsize=12)
         
         # Add grid for better readability
-        plt.grid(True, alpha=0.3)
+        ax.grid(True, alpha=0.3)
         
-        plt.tight_layout()
+        fig.tight_layout()
+
         # Save the plot in a directory named after the modification type, create new directory if it does not exist
-        mod_output_dir = os.path.join(output_dir, modtype)
-        os.makedirs(mod_output_dir, exist_ok=True)
-        plt.savefig(os.path.join(mod_output_dir, f'{operational_level}_top30_{entity_label_plural.lower()}_most_significant_{modtype}_modifications.png'), dpi=300, bbox_inches='tight')
-        plt.close()
+        if output_dir != "":
+            mod_output_dir = os.path.join(output_dir, modtype)
+            os.makedirs(mod_output_dir, exist_ok=True)
+            fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_top30_{entity_label_plural.lower()}_most_significant_{modtype}_modifications.png'), dpi=300, bbox_inches='tight')
+        figures[modtype] = fig
+
+    return figures

@@ -2,7 +2,7 @@
 name= "dmode"
 version = "0.1"
 description = "A differential modification site extraction CLI and python package"
-authors = [{ name = "Stefan Pastore, Nicolo Alagna, Johannes Miedema", email = "stpastor@uni-mainz.de" }]
+authors = [{ name = "Johannes Miedema, Stefan Pastore,  Nicolo Alagna", email = "stpastor@uni-mainz.de" }]
 dependencies = [
     "pyarrow",
     "matplotlib",
@@ -23,7 +23,6 @@ dependencies = [
 ]
 
 
-
 [build-system]
 requires = ["setuptools>=61.0","wheel"]
 build-backend = "setuptools.build_meta"
@@ -35,3 +34,6 @@ dmode = "dmode.cli:main"
 line-length = 88
 target-version = ["py312"]
 skip-string-normalization = true
+
+[tool.setuptools.packages.find]
+include = ["dmode*"]

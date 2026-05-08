@@ -79,8 +79,8 @@ A tab-separated file with at minimum the `File` and `Condition` columns. A `Samp
 File                              Sample      Condition
 /data/UHRR1_modkit.bed            UHRR1       UHRR
 /data/UHRR2_modkit.bed            UHRR2       UHRR
-/data/HEK2931_modkit.bed          HEK2931     HEK293
-/data/HEK2932_modkit.bed          HEK2932     HEK293
+/data/HEK293_1_modkit.bed          HEK293_1     HEK293
+/data/HEK293_2_modkit.bed          HEK293_2     HEK293
 ```
 
 All commands also accept explicit file lists (see `--data-files`) instead of a metadata sheet.
@@ -116,9 +116,9 @@ Using explicit file lists instead of a metadata sheet:
 ```bash
 dmode gene_basic_statistics \
   --data-files UHRR1_modkit.bed UHRR2_modkit.bed \
-               HEK2931_modkit.bed HEK2932_modkit.bed \
+               HEK293_1_modkit.bed HEK293_2_modkit.bed \
   --conditions UHRR UHRR HEK293 HEK293 \
-  --samplenames UHRR1 UHRR2 HEK2931 HEK2932 \
+  --samplenames UHRR1 UHRR2 HEK293_1 HEK293_2 \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/gene_basic_stats \
   --modification m6A
@@ -260,11 +260,11 @@ Or using explicit file lists:
 ```bash
 dmode diff_gene_expression_and_modification \
   --data-count-files UHRR1_counts.csv UHRR2_counts.csv \
-                     HEK2931_counts.csv HEK2932_counts.csv \
+                     HEK293_1_counts.csv HEK293_2_counts.csv \
   --data-mod-bed-files UHRR1_modkit.bed UHRR2_modkit.bed \
-                       HEK2931_modkit.bed HEK2932_modkit.bed \
+                       HEK293_1_modkit.bed HEK293_2_modkit.bed \
   --conditions UHRR UHRR HEK293 HEK293 \
-  --samplenames UHRR1 UHRR2 HEK2931 HEK2932 \
+  --samplenames UHRR1 UHRR2 HEK293_1 HEK293_2 \
   --reference_levels UHRR \
   --gtf-file gencode.v49.annotation.gtf \
   --output_folder results/integrated_gene \
@@ -350,10 +350,10 @@ dme = DmodE()
 dme.gene_mod_preprocess_data(
     data_files=[
         "UHRR1_modkit.bed", "UHRR2_modkit.bed",
-        "HEK2931_modkit.bed",   "HEK2932_modkit.bed",
+        "HEK293_1_modkit.bed",   "HEK293_2_modkit.bed",
     ],
     conditions=["UHRR", "UHRR", "HEK293", "HEK293"],
-    samplenames=["UHRR1", "UHRR2", "HEK2931", "HEK2932"],
+    samplenames=["UHRR1", "UHRR2", "HEK293_1", "HEK293_2"],
     reference_levels=["UHRR"],
     coverage_filter=20,
     mod_freq_filter=10,
@@ -492,14 +492,14 @@ from dmode import (
 
 GTF, OUTPUT, ALPHA = "gencode.v49.annotation.gtf", "results/", 0.05
 CONDITIONS  = ["UHRR", "UHRR", "HEK293", "HEK293"]
-SAMPLENAMES = ["UHRR1", "UHRR2", "HEK2931", "HEK2932"]
+SAMPLENAMES = ["UHRR1", "UHRR2", "HEK293_1", "HEK293_2"]
 
 # 1. Preprocess BOTH expression and modification data on the same DmodE object
 dme = DmodE()
 counts_df, conditions = dme.diff_gene_exp_preprocess_data(
     data_files=[
         "UHRR1_counts.csv", "UHRR2_counts.csv",
-        "HEK2931_counts.csv",   "HEK2932_counts.csv",
+        "HEK293_1_counts.csv",   "HEK293_2_counts.csv",
     ],
     conditions=CONDITIONS,
     samplenames=SAMPLENAMES,
@@ -509,7 +509,7 @@ counts_df, conditions = dme.diff_gene_exp_preprocess_data(
 dme.gene_mod_preprocess_data(
     data_files=[
         "UHRR1_modkit.bed", "UHRR2_modkit.bed",
-        "HEK2931_modkit.bed",   "HEK2932_modkit.bed",
+        "HEK293_1_modkit.bed",   "HEK293_2_modkit.bed",
     ],
     conditions=CONDITIONS,
     samplenames=SAMPLENAMES,
@@ -577,6 +577,7 @@ from dmode import (
     generate_modification_distribution_plot,
     generate_modification_violin_plot,
     generate_sample_to_sample_correlation_plot,
+    moddict_mapping,
 )
 
 dme = DmodE()
@@ -587,22 +588,21 @@ dme.gene_mod_preprocess_data(
     comparison=False,   # skip differential testing, only compute basic stats
 )
 
-MOD_CODE = "a"  # internal code for m6A; see BASE_MODIFICATION_TYPE_DICT
 dataframes = dme.basic_gene_mod_dataframe_condition_dict
 
-generate_PCA_Plot(dataframes, modification_code=MOD_CODE,
+generate_PCA_Plot(dataframes, modification_code="m6A",
                   output_folder="results/", annotate_samples=False,
                   operational_level="gene")
-generate_UMAP_plot(dataframes, modification_code=MOD_CODE,
+generate_UMAP_plot(dataframes, modification_code="m6A",
                    output_folder="results/", annotate_samples=False,
                    operational_level="gene")
-generate_modsite_barplot(dataframes, modification_code=MOD_CODE,
+generate_modsite_barplot(dataframes, modification_code="m6A",
                          output_folder="results/", operational_level="gene")
-generate_modification_distribution_plot(dataframes, modification_code=MOD_CODE,
+generate_modification_distribution_plot(dataframes, modification_code="m6A",
                                         output_folder="results/", operational_level="gene")
-generate_modification_violin_plot(dataframes, modification_code=MOD_CODE,
+generate_modification_violin_plot(dataframes, modification_code="m6A",
                                   output_folder="results/", operational_level="gene")
-generate_sample_to_sample_correlation_plot(dataframes, modification_code=MOD_CODE,
+generate_sample_to_sample_correlation_plot(dataframes, modification_code="m6A",
                                            output_folder="results/", operational_level="gene")
 ```
 
@@ -618,20 +618,20 @@ gtf_df, gene_body_df = prepare_gene_body_coverage(gtf_file="gencode.v49.annotati
     gtf_df=gtf_df,
     gene_body_df=gene_body_df,
     data_files=["UHRR1_modkit.bed", "UHRR2_modkit.bed",
-                "HEK2931_modkit.bed",   "HEK2932_modkit.bed"],
+                "HEK293_1_modkit.bed",   "HEK293_2_modkit.bed"],
     conditions=["UHRR", "UHRR", "HEK293", "HEK293"],
-    samplenames=["UHRR1", "UHRR2", "HEK2931", "HEK2932"],
+    samplenames=["UHRR1", "UHRR2", "HEK293_1", "HEK293_2"],
     normalization="max",
     coverage_filter=10,
-    mod_type="a",          # m6A base code
+    mod_type="m6A",          # m6A base code
     gene_id="",            # empty = all genes; provide an Ensembl ID for single-gene profiles
     output_folder="results/",
 )
 ```
 
-### Modification base code reference
+### AvailableModifications
 
-| Modification | `modification_code` |
+| Modification | `ChEBI / Modkit Code` |
 |---|---|
 | m6A | `"a"` |
 | Am | `"69426"` |

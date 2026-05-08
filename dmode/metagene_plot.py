@@ -8,7 +8,7 @@ import seaborn as sns
 import umap
 from scipy.stats import pearsonr
 from matplotlib.offsetbox import AnchoredText
-from dmode.utility import gtf_to_df
+from dmode.utility import gtf_to_df, moddict, moddict_reverse, moddict_mapping, moddict_mapping_reverse
 from tqdm import tqdm 
 import polars as pl
 import pyranges as pr
@@ -236,6 +236,7 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
     if gene_id != "":
         df = df.filter(pl.col("Gene_id") == gene_id)
     if mod_type != "":
+        mod_type = moddict_mapping(mod_type)
         df = df.filter(pl.col("Modified_base_code") == mod_type)
     df = df.filter((pl.col("Nvalid_cov") + pl.col("Nnocall")) >= coverage_filter)
     fig,(ax, ax2) = plt.subplots(nrows = 2, ncols= 1,figsize=(10,10))
@@ -659,47 +660,34 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
 
     feature_distribution_df = pl.concat(feature_distributions)
     fig, fig2 = metagene_stacked_barplot(feature_distribution_df)
-    
     #Intronic regions included
     fig3 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, count_type="inclusive")
-    
     #Exonic regions only
     fig4 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, count_type="exclusive")
-    
-    if not os.path.exists(os.path.join(output_folder,f"statistics")):
-        os.makedirs(os.path.join(output_folder,f"statistics"), exist_ok=True)
-    base_modification_type_dict={
-            "a":"m6A",
-            "69426": "Am",
-            "17596": "Ino",
-            "17802": "pseU",
-            "19227": "Um",
-            "19229": "Gm",
-            "19228": "Cm",
-            "m": "m5C"
-        }
-    try:
-        mod_type_converted = str(base_modification_type_dict[mod_type])
-    except KeyError:
-        mod_type_converted = str(mod_type)
-    
-    if mod_type != "":
-        os.makedirs(os.path.join(output_folder,f"statistics",mod_type_converted), exist_ok=True)
-    
-    if gene_id != "" and mod_type != "":
-        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
-    elif gene_id != "":
-        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
-    elif mod_type != "":
-        output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"all_genes_{mod_type_converted}")
-    else:
-        output_name = os.path.join(output_folder,f"statistics",f"all_genes_all_modtypes")
-    fig.savefig(f"{output_name}_absolute_stacked_barplot_samples.svg", format="svg")
-    fig.savefig(f"{output_name}_relative_stacked_barplot_samples.png", format="png")
-    fig2.savefig(f"{output_name}_absolute_stacked_barplot_conditions.svg", format="svg")
-    fig2.savefig(f"{output_name}_relative_stacked_barplot_conditions.png", format="png")
-    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.svg", format="svg")
-    fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.png", format="png")
-    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.svg", format="svg")
-    fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.png", format="png")
-    return interpolated_transcripts_df, feature_distribution_df
+    if output_folder != "":  
+        if not os.path.exists(os.path.join(output_folder,f"statistics")):
+            os.makedirs(os.path.join(output_folder,f"statistics"), exist_ok=True)
+
+        mod_type_converted = str(moddict_mapping_reverse(mod_type))
+
+        if mod_type != "":
+            os.makedirs(os.path.join(output_folder,f"statistics",mod_type_converted), exist_ok=True)
+
+        if gene_id != "" and mod_type != "":
+            output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
+        elif gene_id != "":
+            output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"{gene_id}_{mod_type_converted}")
+        elif mod_type != "":
+            output_name = os.path.join(output_folder,f"statistics",mod_type_converted,f"all_genes_{mod_type_converted}")
+        else:
+            output_name = os.path.join(output_folder,f"statistics",f"all_genes_all_modtypes")
+        fig.savefig(f"{output_name}_absolute_stacked_barplot_samples.svg", format="svg")
+        fig.savefig(f"{output_name}_relative_stacked_barplot_samples.png", format="png")
+        fig2.savefig(f"{output_name}_absolute_stacked_barplot_conditions.svg", format="svg")
+        fig2.savefig(f"{output_name}_relative_stacked_barplot_conditions.png", format="png")
+        fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.svg", format="svg")
+        fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.png", format="png")
+        fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.svg", format="svg")
+        fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.png", format="png")
+
+    return interpolated_transcripts_df, feature_distribution_df, fig, fig2, fig3, fig4

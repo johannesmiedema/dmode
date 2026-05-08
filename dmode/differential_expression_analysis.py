@@ -10,7 +10,7 @@ import os
 from dmode.utility import parse_gtf, gtf_to_df 
 
 
-def merge_single_sample_feature_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str)->pd.DataFrame | dict:
+def merge_single_sample_feature_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
     """
     Merge multiple featureCounts output files into a single count matrix.
     
@@ -48,11 +48,12 @@ def merge_single_sample_feature_count_tables(input_files: list, conditions: list
         df_temp = pd.read_csv(input_file, sep="\t", header=1)
         df_temp.columns = ['Geneid', 'Chr', 'Start', 'End', 'Strand', 'Length','Counts']
         df[samplename] = df_temp['Counts']
-    output_file = os.path.join(output_folder,"merged_feature_counts.tsv")
-    df.to_csv(output_file, sep="\t", index=False)
+    if output_folder != "":
+        output_file = os.path.join(output_folder,"merged_feature_counts.tsv")
+        df.to_csv(output_file, sep="\t", index=False)
     return df,condition_dict
 
-def merge_single_sample_salmon_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str)->pd.DataFrame | dict:
+def merge_single_sample_salmon_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
     """
     Merge multiple Salmon quantification files into a single count matrix.
     
@@ -91,8 +92,9 @@ def merge_single_sample_salmon_count_tables(input_files: list, conditions: list,
     for input_file, samplename in zip(input_files, samplenames):
         df_temp = pd.read_csv(input_file, sep = "\t", header = 0)
         df[samplename] = df_temp["NumReads"]
-    output_file = os.path.join(output_folder,"merged_salmon_counts.tsv")
-    df.to_csv(output_file, sep="\t", index=False)
+    if output_folder != "":
+        output_file = os.path.join(output_folder,"merged_salmon_counts.tsv")
+        df.to_csv(output_file, sep="\t", index=False)
     return df,condition_dict
 
 
@@ -211,8 +213,9 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
         #deseq_stats.padj
     deseq_stats.summary()
     result_df = deseq_stats.results_df
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+    if output_folder != "":
+        if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+            os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
     gtf_df = gtf_to_df(gtf_file)
     if operational_level == "genome":
         gtf_df = gtf_df[gtf_df["feature"] == "gene"]
@@ -220,13 +223,14 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     elif operational_level == "transcriptome":
         gtf_df = gtf_df[gtf_df["feature"] == "transcript"]
         result_df = result_df.merge(gtf_df, left_index=True, right_on="transcript_id", how="inner")
-    output_file = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_results.tsv")
-    result_df.to_csv(output_file, sep="\t")
-    output_file2 = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_normalized_counts.tsv")
-    norm_counts.to_csv(output_file2,sep="\t")
+    if output_folder != "":
+        output_file = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_results.tsv")
+        result_df.to_csv(output_file, sep="\t")
+        output_file2 = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}_diff_expression_normalized_counts.tsv")
+        norm_counts.to_csv(output_file2,sep="\t")
     return result_df
 
-def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
+def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str = "", pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
     """
     Generate a volcano plot for differential expression results.
     
@@ -339,15 +343,15 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str, pvalue_th
     ax.legend(frameon=False, loc='upper right', fontsize=12)
     
     plt.tight_layout()
-    
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
-    fig.savefig(f"{output_name}_volcano.svg", format="svg")
-    fig.savefig(f"{output_name}_volcano.png", format="png")
+    if output_folder != "":
+        if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+            os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+        output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+        fig.savefig(f"{output_name}_volcano.svg", format="svg")
+        fig.savefig(f"{output_name}_volcano.png", format="png")
     return fig
 
-def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
+def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str = "", pvalue_threshold: float = 0.05, lfc_threshold: float = 1, ref_level: str = "control", first_level: str = "treatment", operational_level: str = "genome"):
     """
     Generate an MA plot for differential expression results.
     
@@ -390,14 +394,15 @@ def diff_exp_ma_plot(result_df: pd.DataFrame, output_folder: str, pvalue_thresho
     ax.set_xlabel('Log2 Mean Expression')
     ax.set_ylabel('Log2 Fold Change')
     ax.set_title(f"{first_level} vs {ref_level}")
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
-    fig.savefig(f"{output_name}_MAplot.svg", format="svg")
-    fig.savefig(f"{output_name}_MAplot.png", format="png")
+    if output_folder != "":
+            if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+                os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+            output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+            fig.savefig(f"{output_name}_MAplot.svg", format="svg")
+            fig.savefig(f"{output_name}_MAplot.png", format="png")
     return fig
 
-def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1, first_level: str = "treatment", ref_level: str = "control", operational_level: str = "genome"):
+def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str = "", pvalue_threshold: float = 0.05, lfc_threshold: float = 1, first_level: str = "treatment", ref_level: str = "control", operational_level: str = "genome"):
     """
     Generate a clustered heatmap for significant genes between two conditions.
     
@@ -506,14 +511,15 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     except ValueError as exc:
         print(f"Skipping heatmap: clustering failed with error: {exc}")
         return None
-    if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
-        os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
-    fig.savefig(f"{output_name}_heatmap.svg", format="svg")
-    fig.savefig(f"{output_name}_heatmap.png", format="png")
+    if output_folder != "":
+        if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
+            os.makedirs(os.path.join(output_folder,f"{first_level}_VS_{ref_level}"), exist_ok=True)
+        output_name = os.path.join(output_folder,f"{first_level}_VS_{ref_level}",f"{first_level}_VS_{ref_level}_{operational_level}")
+        fig.savefig(f"{output_name}_heatmap.svg", format="svg")
+        fig.savefig(f"{output_name}_heatmap.png", format="png")
     return fig
 
-def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str, pvalue_threshold: float = 0.05, lfc_threshold: float = 1,operational_level: str = "genome"):
+def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataFrame, condition_dict: dict, output_folder: str = "", pvalue_threshold: float = 0.05, lfc_threshold: float = 1,operational_level: str = "genome"):
     """
     Generate a clustered heatmap showing significant genes across all conditions.
     
@@ -608,15 +614,16 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     except ValueError as exc:
         print(f"Skipping heatmap: clustering failed with error: {exc}")
         return None
-    if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
-        os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")
-    fig.savefig(f"{output_name}_heatmap_all_conditions.svg", format="svg")
-    fig.savefig(f"{output_name}_heatmap_all_conditions.png", format="png")
+    if output_folder != "":
+        if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
+            os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
+        output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")
+        fig.savefig(f"{output_name}_heatmap_all_conditions.svg", format="svg")
+        fig.savefig(f"{output_name}_heatmap_all_conditions.png", format="png")
     return fig
 
 # Sample to sample plot funtion
-def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str, operational_level: str = "genome"):
+def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str = "", operational_level: str = "genome"):
     """
     Generate a sample-to-sample correlation heatmap.
     
@@ -655,9 +662,10 @@ def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str, 
         figsize=(10, 10)
     )   
     g.fig.suptitle('Sample-to-Sample Correlation')
-    if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
-        os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
-    output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")
-    g.savefig(f"{output_name}_sample_correlation.svg", format="svg")
-    g.savefig(f"{output_name}_sample_correlation.png", format="png")
+    if output_folder != "":
+        if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
+            os.makedirs(os.path.join(output_folder,f"all_conditions"), exist_ok=True)
+        output_name = os.path.join(output_folder,f"all_conditions",f"all_conditions_{operational_level}")
+        g.savefig(f"{output_name}_sample_correlation.svg", format="svg")
+        g.savefig(f"{output_name}_sample_correlation.png", format="png")
     return g

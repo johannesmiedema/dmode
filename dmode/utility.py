@@ -219,3 +219,73 @@ def gtf_to_df(gtf_file: str):
         ]
     ]
     return gtf_df
+
+
+def moddict():
+    BASE_MODIFICATION_TYPE_DICT = {
+    "m6A": "a",
+    "Am": "69426", 
+    "Ino": "17596",
+    "pseU": "17802",
+    "Um": "19227",
+    "Gm": "19229",
+    "Cm": "19228",
+    "m5C": "m",
+    "a": "a",
+    "69426": "69426",
+    "17596": "17596",
+    "17802": "17802",
+    "19227": "19227",
+    "19229": "19229",
+    "19228": "19228",
+    "m": "m"
+    }
+    return BASE_MODIFICATION_TYPE_DICT
+
+def moddict_reverse():
+    BASE_MODIFICATION_TYPE_DICT = {
+    "a": "m6A",
+    "69426": "Am", 
+    "17596": "Ino",
+    "17802": "pseU",
+    "19227": "Um",
+    "19229": "Gm",
+    "19228": "Cm",
+    "m": "m5C",
+    "m6A": "m6A",
+    "Am": "Am",
+    "Ino": "Ino",
+    "pseU": "pseU",
+    "Um": "Um",
+    "Gm": "Gm",
+    "Cm": "Cm",
+    "m5C": "m5C"
+    }
+    return BASE_MODIFICATION_TYPE_DICT
+
+def moddict_reverse():
+    BASE_MODIFICATION_TYPE_DICT = {
+    "a": "m6A",
+    "69426": "Am", 
+    "17596": "Ino",
+    "17802": "pseU",
+    "19227": "Um",
+    "19229": "Gm",
+    "19228": "Cm",
+    "m": "m5C",
+    "m6A": "m6A",
+    "Am": "Am",
+    "Ino": "Ino",
+    "pseU": "pseU",
+    "Um": "Um",
+    "Gm": "Gm",
+    "Cm": "Cm",
+    "m5C": "m5C"
+    }
+    return BASE_MODIFICATION_TYPE_DICT
+
+def moddict_mapping(key:str):
+    return moddict().get(key, key)
+
+def moddict_mapping_reverse(key:str):
+    return moddict_reverse().get(key, key)
