@@ -2,7 +2,7 @@
 name= "dmode"
 version = "0.1"
 description = "A differential modification site extraction CLI and python package"
-authors = [{ name = "Johannes Miedema, Stefan Pastore,  Nicolo Alagna", email = "stpastor@uni-mainz.de" }]
+authors = [{ name = "Johannes Miedema, Stefan Pastore, Alexander Haehnel , Nicolo Alagna", email = "stpastor@uni-mainz.de" }]
 dependencies = [
     "pyarrow",
     "matplotlib",
