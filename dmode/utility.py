@@ -84,7 +84,6 @@ def parse_gtf(filepath_or_buffer, split_attributes=True, features=None):
     """
     Parse GTF file into a pandas DataFrame, using Polars for fast I/O and processing.
     """
-    print("### Parse GTF ###")
 
     required_columns = [
         "seqname", "source", "feature", "start", "end",
@@ -122,7 +121,6 @@ def parse_gtf(filepath_or_buffer, split_attributes=True, features=None):
 
     # --- Split GTF attributes manually (vectorized loop) ---
     if split_attributes:
-        print("### Extract attributes ###")
 
         gene_ids = []
         transcript_ids = []

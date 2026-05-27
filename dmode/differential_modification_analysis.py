@@ -638,8 +638,6 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
         "m": "m5C"
     }
     for idx, (cond_level, ref_level) in enumerate(dmode_obj.diff_gene_mod_comparisons):
-        print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_gene_mod_comparisons)} ###")
-        print(f"### {cond_level} vs {ref_level} ###")
         output_df = pd.DataFrame()
         reference_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_gene_mod_dataframe_condition_dict[cond_level].values())]
@@ -986,21 +984,6 @@ def diff_gene_mod_cond_generate_volcano_plots(
     working_df = Data_analyzed if modtype is None else Data_analyzed[Data_analyzed["mod_type"] == modtype]
     working_df = working_df.copy()
 
-    if "positions" in working_df.columns:
-        print(
-            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
-            + working_df["positions"].head().to_string(index=False)
-        )
-    else:
-        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
-    if "positions" in working_df.columns:
-        print(
-            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
-            + working_df["positions"].head().to_string(index=False)
-        )
-    else:
-        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
-
     working_df = _merge_annotation_columns(
         working_df,
         annotation_df,
@@ -1165,14 +1148,6 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(
     #filter data_analyzed by modtype if provided
     working_df = Data_analyzed if modtype is None else Data_analyzed[Data_analyzed["mod_type"] == modtype]
     working_df = working_df.copy()
-
-    if "positions" in working_df.columns:
-        print(
-            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
-            + working_df["positions"].head().to_string(index=False)
-        )
-    else:
-        print("[DEBUG] Volcano dataframe lacks a 'positions' column before merge.")
 
     working_df = _merge_annotation_columns(
         working_df,
@@ -1345,14 +1320,6 @@ def _prepare_transcript_annotation_lookup(dmode_obj, gtf_file, alpha, output_fol
             for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
             if col in merged_annotations.columns
         ]
-        if debug_cols:
-            print(
-                f"[DEBUG] Transcript annotations for {comparison_key} (first 5 rows):\n"
-                + merged_annotations[debug_cols]
-                .head()
-                .to_string(index=False)
-            )
-
         annotations[comparison_key] = merged_annotations
     return annotations
 
@@ -1408,8 +1375,6 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
         "m": "m5C"
     }
     for idx, (cond_level, ref_level) in enumerate(dmode_obj.diff_transcript_mod_comparisons):
-        print(f"### Comparison {idx + 1} of {len(dmode_obj.diff_transcript_mod_comparisons)} ###")
-        print(f"### {cond_level} vs {ref_level} ###")
         output_df = pd.DataFrame()
         reference_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[ref_level].values())]
         condition_dfs = [df for df in list(dmode_obj.diff_transcript_mod_dataframe_condition_dict[cond_level].values())]
@@ -1708,7 +1673,6 @@ def diff_transcript_mod_cond_extract_significant_transcripts(
     #Create dataframe of extracted combinations
     significant_genes_df = pd.DataFrame(significant_genes_list)
     if significant_genes_df.empty:
-        print(f"[DEBUG] No significant genes found for comparison {cond_level} vs {ref_level}. Returning empty DataFrame.")
         return significant_genes_df
     significant_genes_df = significant_genes_df[["transcript_id","transcript_name","gene_name","gene_id","chrom","start","end","strand","mod_type"]]
     #Write dataframe
@@ -1800,20 +1764,6 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                 + ":"
                 + working_df["mod_type"].astype(str)
             )
-            print("[DEBUG] Reconstructed missing positions column for volcano dataframe.")
-        else:
-            missing = required_cols.difference(working_df.columns)
-            print(
-                "[DEBUG] Volcano dataframe lacks a 'positions' column and cannot reconstruct it. Missing: "
-                + ", ".join(sorted(missing))
-            )
-    if "positions" in working_df.columns:
-        print(
-            "[DEBUG] Volcano dataframe positions sample (pre-merge):\n"
-            + working_df["positions"].head().to_string(index=False)
-        )
-    else:
-        print("[DEBUG] Volcano dataframe still missing 'positions' column before merge.")
     working_df = _merge_annotation_columns(
         working_df,
         annotation_df,
@@ -1836,40 +1786,6 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(
         working_df["transcript_name"] = working_df["transcript_name"].combine_first(
             working_df["transcript_id"].map(id_to_name)
         )
-
-    if annotation_df is not None and not annotation_df.empty:
-        annot_debug_cols = [
-            col
-            for col in ["positions", "transcript_id", "transcript_name", "gene_name"]
-            if col in annotation_df.columns
-        ]
-        if annot_debug_cols:
-            print(
-                "[DEBUG] Volcano annotation sample (input rows):\n"
-                + annotation_df[annot_debug_cols]
-                .head()
-                .to_string(index=False)
-            )
-        merged_debug = (
-            working_df[working_df["transcript_name"].notna()]
-            if "transcript_name" in working_df.columns
-            else pd.DataFrame()
-        )
-        if not merged_debug.empty:
-            merged_cols = [
-                col
-                for col in ["positions", "transcript_name", "gene_name", "transcript_id"]
-                if col in merged_debug.columns
-            ]
-            if merged_cols:
-                print(
-                    "[DEBUG] Volcano data after merge (first 5 annotated rows):\n"
-                    + merged_debug[merged_cols]
-                    .head()
-                    .to_string(index=False)
-                )
-        else:
-            print("[DEBUG] No transcript_name values attached to volcano dataframe yet.")
 
     # Scientific plotting style
     sns.set_theme(style="white", font_scale=1.3, rc={"axes.labelsize": 16, "axes.titlesize": 18, "xtick.labelsize": 14, "ytick.labelsize": 14})
