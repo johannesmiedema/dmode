@@ -46,9 +46,9 @@ def gene_expression_vs_modification_differcence_scatterplot(
 
     available_mod_types = modification_df['mod_type'].unique()
 
-    if output_dir != "":
-        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-        os.makedirs(output_dir, exist_ok=True)
+    effective_output_dir = os.path.join(output_dir, 'expression_and_modification_analysis') if output_dir != "" else ""
+    if effective_output_dir:
+        os.makedirs(effective_output_dir, exist_ok=True)
 
     figures = {}
 

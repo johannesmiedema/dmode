@@ -446,16 +446,13 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
-            print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["gene_id"]
     elif operational_level == "transcriptome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["transcript_id"]
         if list(significant_genes) == []:
-            print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
     # Abort early if we still have no candidates to plot
     if len(significant_genes) == 0:
-        print("Skipping heatmap: no genes/transcripts available after filtering.")
         return None
     reference_samples = [sample for sample, condition in condition_dict.items() if condition == ref_level]
     first_level_samples = [sample for sample, condition in condition_dict.items() if condition == first_level]
@@ -464,7 +461,6 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     counts_df_filtered = pd.DataFrame(counts_df_temp[relevant_samples])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
     if counts_df_filtered.empty:
-        print("Skipping heatmap: filtered count matrix is empty.")
         return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
@@ -484,32 +480,26 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     zero_var_cols = normalized_counts.var(axis=0)
     zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
     if zero_var_cols:
-        print(f"Skipping heatmap columns with zero variance: {zero_var_cols}")
         normalized_counts = normalized_counts.drop(columns=zero_var_cols)
     # Drop rows that are now constant or empty
     zero_var_rows = normalized_counts.var(axis=1)
     zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
     if zero_var_rows:
-        print(f"Dropping rows with zero variance: {zero_var_rows}")
         normalized_counts = normalized_counts.drop(index=zero_var_rows)
     # Final sanity checks before plotting
     if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
-        print("Skipping heatmap: insufficient non-constant data for clustering.")
         return None
     if not np.isfinite(normalized_counts.values).all():
-        print("Skipping heatmap: non-finite values detected after preprocessing.")
         return None
-    
+
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
-    condition_colors = {condition: idx for idx, condition in enumerate(set(condition_dict.values()))}
+    condition_colors = {condition: idx for idx, condition in enumerate(sorted(set(condition_dict.values())))}
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
-    #fig, ax = plt.subplots(figsize=(12, 10))
     try:
         fig = sns.clustermap(normalized_counts, xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
-    except ValueError as exc:
-        print(f"Skipping heatmap: clustering failed with error: {exc}")
+    except ValueError:
         return None
     if output_folder != "":
         if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
@@ -559,21 +549,17 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
-            print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["gene_id"]
     elif operational_level == "transcriptome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["transcript_id"]
         if list(significant_genes) == []:
-            print("No significant genes found for the given thresholds. Top 30 will be chosen.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
     if len(significant_genes) == 0:
-        print("Skipping heatmap: no genes/transcripts available after filtering.")
         return None
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True)
     counts_df_filtered = pd.DataFrame(counts_df_temp[list(condition_dict.keys())])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
     if counts_df_filtered.empty:
-        print("Skipping heatmap: filtered count matrix is empty.")
         return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
@@ -591,28 +577,23 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     zero_var_cols = normalized_counts.var(axis=0)
     zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
     if zero_var_cols:
-        print(f"Skipping heatmap columns with zero variance: {zero_var_cols}")
         normalized_counts = normalized_counts.drop(columns=zero_var_cols)
     zero_var_rows = normalized_counts.var(axis=1)
     zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
     if zero_var_rows:
-        print(f"Dropping rows with zero variance: {zero_var_rows}")
         normalized_counts = normalized_counts.drop(index=zero_var_rows)
     if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
-        print("Skipping heatmap: insufficient non-constant data for clustering.")
         return None
     if not np.isfinite(normalized_counts.values).all():
-        print("Skipping heatmap: non-finite values detected after preprocessing.")
         return None
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
-    condition_colors = {condition: idx for idx, condition in enumerate(set(condition_dict.values()))}
+    condition_colors = {condition: idx for idx, condition in enumerate(sorted(set(condition_dict.values())))}
     col_colors = [cmap(condition_colors[condition_dict[sample]]) for sample in normalized_counts.columns]
     # Plot heatmap
     try:
         fig = sns.clustermap(normalized_counts,xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
-    except ValueError as exc:
-        print(f"Skipping heatmap: clustering failed with error: {exc}")
+    except ValueError:
         return None
     if output_folder != "":
         if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
