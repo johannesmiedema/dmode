@@ -1,13 +1,19 @@
+import logging
+import warnings
 import pandas as pd
 import numpy as np
 from pydeseq2.dds import DeseqDataSet
 from pydeseq2.default_inference import DefaultInference
 from pydeseq2.ds import DeseqStats
+from sklearn.decomposition import PCA
+from matplotlib.offsetbox import AnchoredText
 
 import matplotlib.pyplot as plt
 import seaborn as sns
 import os
-from dmode.utility import parse_gtf, gtf_to_df 
+from dmode.utility import parse_gtf, gtf_to_df
+
+logger = logging.getLogger(__name__) 
 
 
 def merge_single_sample_feature_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
@@ -446,13 +452,16 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
+            logger.info("No significant genes found for the given thresholds. Falling back to top 30 by p-value.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["gene_id"]
     elif operational_level == "transcriptome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["transcript_id"]
         if list(significant_genes) == []:
+            logger.info("No significant transcripts found for the given thresholds. Falling back to top 30 by p-value.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
     # Abort early if we still have no candidates to plot
     if len(significant_genes) == 0:
+        logger.warning("Skipping heatmap: no genes/transcripts available after filtering.")
         return None
     reference_samples = [sample for sample, condition in condition_dict.items() if condition == ref_level]
     first_level_samples = [sample for sample, condition in condition_dict.items() if condition == first_level]
@@ -461,6 +470,7 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     counts_df_filtered = pd.DataFrame(counts_df_temp[relevant_samples])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
     if counts_df_filtered.empty:
+        logger.warning("Skipping heatmap: filtered count matrix is empty.")
         return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
@@ -480,16 +490,20 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     zero_var_cols = normalized_counts.var(axis=0)
     zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
     if zero_var_cols:
+        logger.info("Dropping heatmap columns with zero variance: %s", zero_var_cols)
         normalized_counts = normalized_counts.drop(columns=zero_var_cols)
     # Drop rows that are now constant or empty
     zero_var_rows = normalized_counts.var(axis=1)
     zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
     if zero_var_rows:
+        logger.info("Dropping heatmap rows with zero variance: %s", zero_var_rows)
         normalized_counts = normalized_counts.drop(index=zero_var_rows)
     # Final sanity checks before plotting
     if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
+        logger.warning("Skipping heatmap: insufficient non-constant data for clustering.")
         return None
     if not np.isfinite(normalized_counts.values).all():
+        logger.warning("Skipping heatmap: non-finite values detected after preprocessing.")
         return None
 
     # Create a color palette for conditions
@@ -499,7 +513,8 @@ def diff_exp_heatmap_pairwise(result_df: pd.DataFrame, counts_df: pd.DataFrame, 
     # Plot heatmap
     try:
         fig = sns.clustermap(normalized_counts, xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
-    except ValueError:
+    except ValueError as exc:
+        logger.warning("Skipping heatmap: clustering failed — %s", exc)
         return None
     if output_folder != "":
         if not os.path.exists(os.path.join(output_folder,f"{first_level}_VS_{ref_level}")):
@@ -549,17 +564,21 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     if operational_level == "genome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["gene_id"]
         if list(significant_genes) == []:
+            logger.info("No significant genes found for the given thresholds. Falling back to top 30 by p-value.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["gene_id"]
     elif operational_level == "transcriptome":
         significant_genes = result_df[result_df['padj'] < pvalue_threshold]["transcript_id"]
         if list(significant_genes) == []:
+            logger.info("No significant transcripts found for the given thresholds. Falling back to top 30 by p-value.")
             significant_genes = result_df.sort_values(by="padj",ascending=True).head(30)["transcript_id"]
     if len(significant_genes) == 0:
+        logger.warning("Skipping heatmap: no genes/transcripts available after filtering.")
         return None
     counts_df_temp = counts_df.set_index("Name", inplace=False, drop=True)
     counts_df_filtered = pd.DataFrame(counts_df_temp[list(condition_dict.keys())])
     counts_df_filtered = counts_df_filtered[counts_df_filtered.index.isin(significant_genes)]
     if counts_df_filtered.empty:
+        logger.warning("Skipping heatmap: filtered count matrix is empty.")
         return None
     if operational_level == "genome":
         counts_df_filtered = pd.merge(counts_df_filtered, result_df[["gene_id","gene_name"]], left_index=True, right_on="gene_id", how="left")
@@ -577,14 +596,18 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     zero_var_cols = normalized_counts.var(axis=0)
     zero_var_cols = list(zero_var_cols[zero_var_cols == 0].index)
     if zero_var_cols:
+        logger.info("Dropping heatmap columns with zero variance: %s", zero_var_cols)
         normalized_counts = normalized_counts.drop(columns=zero_var_cols)
     zero_var_rows = normalized_counts.var(axis=1)
     zero_var_rows = list(zero_var_rows[zero_var_rows == 0].index)
     if zero_var_rows:
+        logger.info("Dropping heatmap rows with zero variance: %s", zero_var_rows)
         normalized_counts = normalized_counts.drop(index=zero_var_rows)
     if normalized_counts.empty or normalized_counts.shape[0] < 2 or normalized_counts.shape[1] < 2:
+        logger.warning("Skipping heatmap: insufficient non-constant data for clustering.")
         return None
     if not np.isfinite(normalized_counts.values).all():
+        logger.warning("Skipping heatmap: non-finite values detected after preprocessing.")
         return None
     # Create a color palette for conditions
     cmap = plt.get_cmap("tab20c")
@@ -593,7 +616,8 @@ def diff_exp_heatmap_all_conditions(result_df: pd.DataFrame, counts_df: pd.DataF
     # Plot heatmap
     try:
         fig = sns.clustermap(normalized_counts,xticklabels=True, yticklabels=True, col_colors=col_colors, standard_scale=0)
-    except ValueError:
+    except ValueError as exc:
+        logger.warning("Skipping heatmap: clustering failed — %s", exc)
         return None
     if output_folder != "":
         if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
@@ -641,7 +665,7 @@ def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str =
         fmt=".2f",
         cmap="coolwarm",
         figsize=(10, 10)
-    )   
+    )
     g.fig.suptitle('Sample-to-Sample Correlation')
     if output_folder != "":
         if not os.path.exists(os.path.join(output_folder,f"all_conditions")):
@@ -650,3 +674,139 @@ def diff_exp_sample_to_sample_plot(counts_df: pd.DataFrame, output_folder: str =
         g.savefig(f"{output_name}_sample_correlation.svg", format="svg")
         g.savefig(f"{output_name}_sample_correlation.png", format="png")
     return g
+
+
+def diff_exp_pca_plot(
+    counts_df: pd.DataFrame,
+    condition_dict: dict,
+    output_folder: str = "",
+    operational_level: str = "genome",
+    n_top_features: int = 500,
+    annotate_samples: bool = True,
+) -> plt.Figure:
+    """
+    Generate a PCA plot from expression count data.
+
+    Applies pydeseq2's variance stabilizing transformation (VST) to the raw
+    counts and selects the top ``n_top_features`` most variable features —
+    the standard DESeq2 PCA approach.
+
+    Parameters
+    ----------
+    counts_df : pd.DataFrame
+        Raw count matrix with a 'Name' column (genes/transcripts as rows,
+        samples as columns).
+    condition_dict : dict
+        Mapping of sample names to condition labels.
+    output_folder : str
+        Directory to save the plot. Saved under ``all_conditions/``.
+    operational_level : str
+        ``'genome'`` for gene-level or ``'transcriptome'`` for transcript-level.
+    n_top_features : int
+        Number of most-variable features to use for PCA (default: 500).
+    annotate_samples : bool
+        Whether to label each point with its sample name (default: True).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    from dmode.base_stats import get_condition_palette, move_legend_if_exists
+
+    # Fit DESeq2 model and apply variance stabilizing transformation
+    dds, _ = prepare_deseq_dataset(counts_df, condition_dict)
+    dds.vst(use_design=False)
+
+    # dds.layers["vst_counts"] has shape (n_samples, n_genes) — AnnData convention
+    gene_ids = list(dds.var.index)
+    sample_ids = list(dds.obs.index)
+    vst_counts = pd.DataFrame(
+        dds.layers["vst_counts"].T,  # → genes × samples
+        index=gene_ids,
+        columns=sample_ids,
+    )
+
+    # Select top n_top_features by variance across samples
+    row_vars = vst_counts.var(axis=1)
+    top_features = row_vars.nlargest(min(n_top_features, len(row_vars))).index
+    vst_counts_top = vst_counts.loc[top_features]  # features × samples
+    n_used = vst_counts_top.shape[0]
+
+    # Transpose: samples × features for PCA
+    X = vst_counts_top.T
+    sample_names = list(X.index)
+    categories = [condition_dict[s] for s in sample_names]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        pca = PCA(n_components=2)
+        components = pca.fit_transform(X)
+        explained_var = pca.explained_variance_ratio_ * 100
+
+    pca_df = pd.DataFrame(components, columns=["PC1", "PC2"])
+    pca_df["Samples"] = sample_names
+
+    palette = get_condition_palette(categories)
+
+    sns.set_theme(
+        style="white",
+        font_scale=1.3,
+        rc={
+            "axes.labelsize": 16,
+            "axes.titlesize": 18,
+            "legend.fontsize": 14,
+            "xtick.labelsize": 14,
+            "ytick.labelsize": 14,
+        },
+    )
+    fig = plt.figure(figsize=(8, 8), facecolor="white")
+    ax = sns.scatterplot(
+        data=pca_df,
+        x="PC1",
+        y="PC2",
+        hue=categories,
+        palette=palette,
+        s=100,
+        edgecolor="black",
+        linewidth=0.7,
+        alpha=0.9,
+        marker="o",
+    )
+
+    move_legend_if_exists(ax, "upper left", bbox_to_anchor=(1, 1))
+    ax.set_xlabel(f"PC1 ({explained_var[0]:.1f}% var)", fontsize=16)
+    ax.set_ylabel(f"PC2 ({explained_var[1]:.1f}% var)", fontsize=16)
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_visible(True)
+    ax.spines["bottom"].set_visible(True)
+    ax.spines["left"].set_linewidth(1.0)
+    ax.spines["bottom"].set_linewidth(1.0)
+    ax.set_facecolor("white")
+
+    text_box = AnchoredText(f"n = {n_used} features", frameon=False, loc="upper left", pad=0.5)
+    ax.add_artist(text_box)
+
+    if annotate_samples:
+        for i, sample in enumerate(sample_names):
+            ax.text(
+                pca_df["PC1"][i] + 0.1,
+                pca_df["PC2"][i] + 0.1,
+                sample,
+                fontsize=12,
+                weight="bold",
+                color="black",
+                alpha=0.8,
+            )
+
+    plt.tight_layout()
+
+    if output_folder:
+        out_dir = os.path.join(output_folder, "all_conditions")
+        os.makedirs(out_dir, exist_ok=True)
+        out_base = os.path.join(out_dir, f"{operational_level}_expression_PCA")
+        fig.savefig(f"{out_base}.png", format="png", dpi=300, bbox_inches="tight")
+        fig.savefig(f"{out_base}.svg", format="svg", bbox_inches="tight")
+
+    return fig

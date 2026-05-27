@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -6,6 +7,8 @@ import seaborn as sns
 import os
 import warnings
 from scipy.stats import linregress
+
+logger = logging.getLogger(__name__)
   
 def gene_expression_vs_modification_differcence_scatterplot(
         data_dict: dict,
@@ -89,7 +92,7 @@ def gene_expression_vs_modification_differcence_scatterplot(
         modification_df_filtered = modification_df_filtered.dropna(subset=[entity_name_col])
 
         if len(modification_df_filtered) == 0:
-            print(f"WARNING: No modification data left for {modtype} after merging with annotations")
+            logger.warning("No modification data left for %s after merging with annotations", modtype)
             continue
 
         # Merge with expression data
@@ -422,7 +425,7 @@ def expression_modification_correlation_scatterplot(
                                     verticalalignment=va,
                                     horizontalalignment=ha)
                     except Exception as e:
-                        print(f"Warning: Could not compute regression for {quad['title']}: {e}")
+                        logger.warning("Could not compute regression for %s: %s", quad['title'], e)
                         ax.text(corners[idx][0], corners[idx][1],
                                 f"{quad['title']}\n(regression failed)",
                                 transform=ax.transAxes,
@@ -606,7 +609,7 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         top_df = sig_df[sig_df[entity_name_col].isin(top_entities)].copy()
         
         if top_df.empty:
-            print(f"WARNING: No significant {entity_label_plural.lower()} with modifications found for {modtype}")
+            logger.warning("No significant %s with modifications found for %s", entity_label_plural.lower(), modtype)
             continue 
             
         # Add modification count to the dataframe for plotting

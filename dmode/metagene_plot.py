@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -6,6 +7,8 @@ from sklearn.decomposition import PCA
 from functools import reduce
 import seaborn as sns
 import umap
+
+logger = logging.getLogger(__name__)
 from scipy.stats import pearsonr
 from matplotlib.offsetbox import AnchoredText
 from dmode.utility import gtf_to_df, moddict, moddict_reverse, moddict_mapping, moddict_mapping_reverse
@@ -26,14 +29,14 @@ def prepare_gene_body_coverage(gtf_file):
     gtf_df = gtf_df.with_columns(
     ((pl.col("end") - pl.col("start")).abs() + 1).alias("length"))
 
-    print("### Prepare datasets ###")
+    logger.info("Preparing gene body datasets")
     gtf_genes = gtf_df.filter(pl.col("feature") == "gene")
     gtf_trans = gtf_df.filter(pl.col("feature") == "transcript")
     gtf_CDS = gtf_df.filter(pl.col("feature") == "CDS")
     gtf_UTRs = gtf_df.filter(pl.col("feature") == "UTR")
 
     # --- Step 2: MANE and protein coding selection ---
-    print("### Find mane transcripts and protein coding genes ###")
+    logger.info("Finding MANE transcripts and protein-coding genes")
 
     # MANE_Select transcripts
     gtf_trans_mane = gtf_trans.filter(
@@ -64,7 +67,7 @@ def prepare_gene_body_coverage(gtf_file):
     merged_CDS = gtf_CDS.filter(pl.col("transcript_id").is_in(gtf_trans_mane["transcript_id"]))
     merged_UTR = gtf_UTRs.filter(pl.col("transcript_id").is_in(gtf_trans_mane["transcript_id"]))
 
-    print("### Find 5' and 3' UTRs ###")
+    logger.info("Annotating 5' and 3' UTRs")
 
     # Combine CDS + UTR
     all_feats = pl.concat([merged_CDS, merged_UTR], how="vertical").with_columns(
@@ -137,7 +140,7 @@ def prepare_gene_body_coverage(gtf_file):
         return comp
 
     # Apply annotation per transcript
-    print("### Concatenate ###")
+    logger.info("Concatenating and annotating transcript features")
     gene_body_df = (
     all_feats
     .group_by("transcript_id", maintain_order=True)
@@ -598,7 +601,7 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
 
     results = []
     feature_distributions = []
-    print("### Extract modkit data and intersect with gene body features")
+    logger.info("Extracting modkit data and intersecting with gene body features")
     for data_file, condition, sample in tqdm(zip(data_files, conditions, samplenames), total= len(data_files)):
         modkit_df = pl.read_csv(
             data_file,

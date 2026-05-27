@@ -37,7 +37,8 @@ from dmode.differential_expression_analysis import (merge_single_sample_feature_
                                                     diff_exp_heatmap_all_conditions,
                                                     diff_exp_ma_plot,
                                                     diff_exp_heatmap_pairwise,
-                                                    diff_exp_sample_to_sample_plot
+                                                    diff_exp_sample_to_sample_plot,
+                                                    diff_exp_pca_plot,
 )
 
 from dmode.base_stats import (generate_PCA_Plot,
@@ -89,6 +90,7 @@ __all__ = [
     'diff_exp_ma_plot',
     'diff_exp_heatmap_pairwise',
     'diff_exp_sample_to_sample_plot',
+    'diff_exp_pca_plot',
     # base_stats
     'generate_PCA_Plot',
     'generate_UMAP_plot',

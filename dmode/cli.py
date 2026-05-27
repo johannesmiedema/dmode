@@ -38,6 +38,7 @@ from dmode import (
     diff_exp_ma_plot,
     diff_exp_heatmap_pairwise,
     diff_exp_sample_to_sample_plot,
+    diff_exp_pca_plot,
     generate_PCA_Plot,
     generate_UMAP_plot,
     generate_modsite_barplot,
@@ -952,11 +953,14 @@ def differential_gene_expression_analysis(args):
         if conditions_check[condition] < 2:
             raise ValueError(f"At least 2 samples per condition are required for differential gene expression analysis! Condition '{condition}' has only {conditions_check[condition]} sample.")
     
+    logger.info("Expression PCA")
+    diff_exp_pca_plot(counts_df=counts_df, condition_dict=condition_dict, output_folder=args.output_folder, operational_level="genome")
+
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(conditions):
             if condition != reference:
                 logger.info(f"Comparison level: {condition} VS {reference}")
-                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome") 
+                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="genome")
                 result_df_temp = pd.DataFrame(result_df)
                 logger.info("Volcano plot")
                 diff_exp_volcano_plot(result_df = result_df_temp, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "genome")
@@ -967,7 +971,7 @@ def differential_gene_expression_analysis(args):
                 diff_exp_heatmap_all_conditions(result_df = result_df_temp, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "genome")
                 logger.info("Sample to Sample plot")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "genome")
-    
+
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
     logger.info("Done")
@@ -1143,21 +1147,24 @@ def differential_transcript_expression_analysis(args):
     
     
     
+    logger.info("Expression PCA")
+    diff_exp_pca_plot(counts_df=counts_df, condition_dict=condition_dict, output_folder=args.output_folder, operational_level="transcriptome")
+
     for reference in np.unique(args.reference_levels):
         for condition in np.unique(DmodE_object.diff_transcript_exp_conditions):
             if condition != reference:
                 logger.info(f"Comparison level: {condition} VS {reference}")
-                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome") 
-                logger.info("Volcano plot")               
+                result_df = diff_exp_analysis(counts_df = counts_df, ref_level = reference, first_level = condition, condition_dict=condition_dict, alpha = args.alpha, output_folder = args.output_folder, gtf_file=args.gtf_file, operational_level="transcriptome")
+                logger.info("Volcano plot")
                 diff_exp_volcano_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
-                logger.info("MA plot")                
+                logger.info("MA plot")
                 diff_exp_ma_plot(result_df = result_df, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, ref_level = reference, first_level = condition, operational_level = "transcriptome")
-                logger.info("Heatmap plots")                
+                logger.info("Heatmap plots")
                 diff_exp_heatmap_pairwise(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1, first_level = condition, ref_level = reference, operational_level = "transcriptome")
                 diff_exp_heatmap_all_conditions(result_df = result_df, counts_df = counts_df, condition_dict = condition_dict, output_folder = args.output_folder, pvalue_threshold = args.alpha, lfc_threshold = 1,operational_level = "transcriptome")
-                logger.info("Sample to Sample plot")                
+                logger.info("Sample to Sample plot")
                 diff_exp_sample_to_sample_plot(counts_df = counts_df, output_folder = args.output_folder, operational_level = "transcriptome")
-    
+
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
     logger.info("Done")    
