@@ -57,6 +57,7 @@ from dmode import (
     moddict,
     moddict_mapping,
 )
+from dmode.utility import moddict_mapping_reverse
 
 ### Initialize logger
 logger = logging.getLogger(__name__)
@@ -419,9 +420,7 @@ def differential_gene_modification_condition_comparison(args):
     logger.info("Generate volcano plots for individual modifications")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
         for mod_code in modification_codes:
-            #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
-            moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
-            mod_code = moddict_formatted[mod_code]
+            mod_code = moddict_mapping_reverse(mod_code)
             if args.chrom == "":
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
                     "",
@@ -722,9 +721,7 @@ def differential_transcript_modification_condition_comparison(args):
     logger.info("Generate volcano plots for individual modifications")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
         for mod_code in modification_codes:
-            #remap mod_code to mod_type using the BASE_MODIFICATION_TYPE_DICT
-            moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
-            mod_code = moddict_formatted[mod_code]
+            mod_code = moddict_mapping_reverse(mod_code)
             if args.chrom == "":
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                     "",
@@ -1301,8 +1298,7 @@ def gene_basic_statistics(args):
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
-        mod = moddict_formatted[possible_mod_code]
+        mod = moddict_mapping_reverse(possible_mod_code)
         #Only create UMAP and PCA if there are at least 2 samples per condition
         try:
             logger.info(f"PCA for {mod}")
@@ -1467,20 +1463,19 @@ def transcript_basic_statistics(args):
 
     logger.info("Calculate basic statistics")
 
-    # Check if at least 2 samples per condition are provided, if not, skip UMAP and PCA Plot
-    at_least_2_per_con = True
-    for condition in DmodE_object.basic_transcript_mod_dataframe_condition_dict.keys():
-        if len(DmodE_object.basic_transcript_mod_dataframe_condition_dict[condition].values()) == 1:
-            at_least_2_per_con = False    
-            logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
-            break
+    # Check if at least 4 samples in total are provided, if not, skip UMAP and PCA Plot
+    at_least_4_total = True
+    total_samples = sum(len(samples) for samples in DmodE_object.basic_transcript_mod_dataframe_condition_dict.values())
+    if total_samples < 4:
+        at_least_4_total = False
+        logger.info("No sufficient samplesize for UMAP and PCA Plot - skip")
+        
     
     ### determine modification types to analyze based on user input or auto-detect
     possible_modifications = get_modification_codes(args.modification, DmodE_object)
     for possible_mod_code in possible_modifications:
-        moddict_formatted = dict((v,k) for k,v in BASE_MODIFICATION_TYPE_DICT.items())
-        mod = moddict_formatted[possible_mod_code]
-        if at_least_2_per_con:
+        mod = moddict_mapping_reverse(possible_mod_code)
+        if at_least_4_total:
             logger.info(f"PCA for {mod}")
             generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
             logger.info(f"UMAP for {mod}")
