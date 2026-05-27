@@ -755,10 +755,12 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
             test_results["positions"] = positions
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
+        valid_mask = output_df["pvalue"] < 1.0
+        output_df["padj"] = np.nan
         if correction_method == "SLIM":
-            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"],output_folder=output_folder)
+            output_df.loc[valid_mask, "padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df.loc[valid_mask,"pvalue"],output_folder=output_folder)
         if correction_method == "bh":
-            output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
+            output_df.loc[valid_mask, "padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df.loc[valid_mask,"pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparison = f"{cond_level}_VS_{ref_level}"
         comparisons_dict[comparison] = pd.DataFrame(output_df)
@@ -1545,10 +1547,12 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
                 test_results["positions"] = composed_position
             results_list.append(test_results)
         output_df = pd.concat([output_df, pd.DataFrame(results_list)], axis=0)
+        valid_mask = output_df["pvalue"] < 1.0
+        output_df["padj"] = np.nan
         if correction_method == "SLIM":
-            output_df["padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df["pvalue"],output_folder=output_folder)
+            output_df.loc[valid_mask, "padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df.loc[valid_mask,"pvalue"],output_folder=output_folder)
         if correction_method == "bh":
-            output_df["padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df["pvalue"])
+            output_df.loc[valid_mask, "padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df.loc[valid_mask,"pvalue"])
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparisons_dict[f"{cond_level}_VS_{ref_level}"] = pd.DataFrame(output_df)
         outer_join_comparisons_dict[f"{cond_level}_VS_{ref_level}"] = outer_join_df
