@@ -1,6 +1,6 @@
 # DModE – Differential Modification and Expression Analysis
 
-> A Python package and command-line interface for integrated RNA/DNA modification and expression analyses from long-read sequencing data.
+> A Python package and command-line interface for integrated RNA modification and expression analyses from long-read sequencing data.
 
 ## Table of Contents
 - [Introduction](#introduction)
@@ -130,7 +130,7 @@ Outputs saved under `results/gene_basic_stats/gene_basic_statistics/`:
 - `*_modification_distribution.png` and `*_violin_plot.png` — frequency distributions.
 - `*_sample_to_sample_correlation.png` — pairwise sample correlation.
 
-To also compare your sites against a known database, add:
+To also compare your sites against a known database derived bedfile, add:
 ```bash
   --rmbase_database_file m6A:/path/to/rmbase_m6A.bed
 ```
