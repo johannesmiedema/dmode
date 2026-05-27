@@ -160,8 +160,8 @@ def gene_expression_vs_modification_differcence_scatterplot(
             mlines.Line2D([], [], color='#000000', marker='o', linestyle='None', markersize=10, label='Significant in both'),
         ]
 
-        if output_dir != "":
-            mod_output_dir = os.path.join(output_dir, modtype)
+        if effective_output_dir:
+            mod_output_dir = os.path.join(effective_output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
 
         figures[modtype] = {}
@@ -194,12 +194,12 @@ def gene_expression_vs_modification_differcence_scatterplot(
         y_limits = ax.get_ylim()
 
         prefix = 'transcript' if operational_level == 'transcriptome' else 'gene'
-        if output_dir != "":
+        if effective_output_dir:
             fig.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_combined.png'))
         figures[modtype]['combined'] = fig
 
         # Save merged data for HTML report
-        if output_dir != "":
+        if effective_output_dir:
             merged_df.to_csv(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_data.csv'), index=False)
 
         # ── individual category plots ────────────────────────────────────────
@@ -227,7 +227,7 @@ def gene_expression_vs_modification_differcence_scatterplot(
             ax_cat.set_ylim(y_limits)
             fig_cat.tight_layout()
 
-            if output_dir != "":
+            if effective_output_dir:
                 fig_cat.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_{cat_name}.png'))
             figures[modtype][cat_name] = fig_cat
 
@@ -278,11 +278,11 @@ def expression_modification_correlation_scatterplot(
     
     # Determine the modification type to filter on based on available types in the modification dataframe
     available_mod_types = modification_df['mod_type'].unique()
-    
+
     # All plots will be saved in a new directory in the outputdir
-    if output_dir != "":
-        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-        os.makedirs(output_dir, exist_ok=True)
+    effective_output_dir = os.path.join(output_dir, 'expression_and_modification_analysis') if output_dir != "" else ""
+    if effective_output_dir:
+        os.makedirs(effective_output_dir, exist_ok=True)
 
     figures = {}
 
@@ -296,7 +296,7 @@ def expression_modification_correlation_scatterplot(
             # Genome level: use chromosome coordinates
             annotation_file['positions'] = (
                 annotation_file['chrom'].astype(str) + ":" +
-                annotation_file['start'].astype(str) + ":" +    
+                annotation_file['start'].astype(str) + ":" +
                 annotation_file['end'].astype(str) + ":" +
                 annotation_file['strand'].astype(str) + ":" +
                 annotation_file['mod_type'].astype(str)
@@ -310,7 +310,7 @@ def expression_modification_correlation_scatterplot(
                 annotation_file['strand'].astype(str) + ":" +
                 annotation_file['mod_type'].astype(str)
             )
-            
+
             # Reformat modification positions to match annotation format
             modification_df_filtered['positions'] = (
                 modification_df_filtered['id'].str.split('|').str[0] + ":" +
@@ -319,17 +319,17 @@ def expression_modification_correlation_scatterplot(
                 modification_df_filtered['strand'].astype(str) + ":" +
                 modification_df_filtered['mod_type'].astype(str)
             )
-        
+
         # Associate entity names (gene_name or transcript_name) for modification positions
         modification_df_filtered = modification_df_filtered.merge(
             annotation_file[['positions', entity_name_col]],
             on='positions',
             how='left'
         )
-        
+
         # Drop rows where entity_name is NA
         modification_df_filtered = modification_df_filtered.dropna(subset=[entity_name_col])
-        
+
         # Merge modification and expression data on entity_name
         merged_df = pd.merge(
             modification_df_filtered,
@@ -338,16 +338,16 @@ def expression_modification_correlation_scatterplot(
             how='left',
             suffixes=('_mod', '_exp')
         )
-        
+
         # Add significance column: True if both padj_mod and padj_exp < 0.05
-        merged_df['all significance'] = (merged_df['padj_mod'] < 0.05) & (merged_df['padj_exp'] < 0.05) 
-        
+        merged_df['all significance'] = (merged_df['padj_mod'] < 0.05) & (merged_df['padj_exp'] < 0.05)
+
         # Only keep rows where both expression and modification are significant
         sig_df = merged_df[merged_df['all significance']].copy()
-        
+
         # Drop rows with missing values in required columns
         sig_df = sig_df.dropna(subset=['log2FoldChange', 'mod_freq_diff'])
-        
+
         # Define quadrants (using entity_label for titles)
         quadrants = [
             {'name': f'Q1_mod_down_{entity_label.lower()}_up', 
@@ -482,11 +482,10 @@ def expression_modification_correlation_scatterplot(
         fig.tight_layout()
         
         # Save the plot
-        if output_dir != "":
-            mod_output_dir = os.path.join(output_dir, modtype)
+        if effective_output_dir:
+            mod_output_dir = os.path.join(effective_output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
-            filename = f'{operational_level}_expression_{modtype}_correlation_quadrants_single.png'
-            fig.savefig(os.path.join(mod_output_dir, filename))
+            fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_expression_{modtype}_correlation_quadrants_single.png'))
         figures[modtype] = fig
 
     return figures
@@ -528,11 +527,11 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
     
     # Determine the modification type to filter on based on available types in the modification dataframe
     available_mod_types = modification_df['mod_type'].unique()
-    
+
     # All plots will be saved in a new directory in the outputdir
-    if output_dir != "":
-        output_dir = os.path.join(output_dir, 'expression_and_modification_analysis')
-        os.makedirs(output_dir, exist_ok=True)
+    effective_output_dir = os.path.join(output_dir, 'expression_and_modification_analysis') if output_dir != "" else ""
+    if effective_output_dir:
+        os.makedirs(effective_output_dir, exist_ok=True)
 
     figures = {}
 
@@ -690,8 +689,8 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         fig.tight_layout()
 
         # Save the plot in a directory named after the modification type, create new directory if it does not exist
-        if output_dir != "":
-            mod_output_dir = os.path.join(output_dir, modtype)
+        if effective_output_dir:
+            mod_output_dir = os.path.join(effective_output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
             fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_top30_{entity_label_plural.lower()}_most_significant_{modtype}_modifications.png'), dpi=300, bbox_inches='tight')
         figures[modtype] = fig
