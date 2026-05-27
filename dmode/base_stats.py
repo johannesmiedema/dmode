@@ -19,7 +19,7 @@ import warnings
 
 # Use a more scientific color palette (e.g., seaborn's Set2)
 def get_condition_palette(conditions):
-    unique_conditions = list(dict.fromkeys(conditions))
+    unique_conditions = sorted(set(conditions))
     # Use seaborn's tab10 palette for maximum distinguishability
     colors = sns.color_palette('tab10', n_colors=len(unique_conditions))
     palette = {cond: colors[i % len(colors)] for i, cond in enumerate(unique_conditions)}
