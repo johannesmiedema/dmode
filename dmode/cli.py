@@ -401,8 +401,14 @@ def differential_gene_modification_condition_comparison(args):
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                     )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_in_one_volcano_plot.svg", format="svg"
+                    )
                     fig2.savefig(
                         f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_grid_volcano_plot.png"
+                    )
+                    fig2.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_chromosomes_grid_volcano_plot.svg", format="svg"
                     )
             else:
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -416,6 +422,9 @@ def differential_gene_modification_condition_comparison(args):
                     os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
+                    )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.svg", format="svg"
                     )
 
     logger.info("Generate volcano plots for individual modifications")
@@ -444,8 +453,14 @@ def differential_gene_modification_condition_comparison(args):
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_in_one_volcano_plot_{mod_code}.png", dpi=500
                     )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_in_one_volcano_plot_{mod_code}.svg", format="svg"
+                    )
                     fig2.savefig(
                         f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_grid_volcano_plot_{mod_code}.png"
+                    )
+                    fig2.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_chromosomes_grid_volcano_plot_{mod_code}.svg", format="svg"
                     )
             else:
                 fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -460,6 +475,9 @@ def differential_gene_modification_condition_comparison(args):
                     os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.png", dpi=500
+                    )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.svg", format="svg"
                     )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -705,6 +723,9 @@ def differential_transcript_modification_condition_comparison(args):
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_transcripts_in_one_volcano_plot.png", dpi=500
                     )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{comparison}_all_transcripts_in_one_volcano_plot.svg", format="svg"
+                    )
             else:
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                     args.chrom,
@@ -717,6 +738,9 @@ def differential_transcript_modification_condition_comparison(args):
                     os.makedirs(f"{args.output_folder}/{comparison}/all_modifications", exist_ok=True)
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
+                    )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/all_modifications/{args.chrom}_{comparison}_volcano_plot.svg", format="svg"
                     )
 
     logger.info("Generate volcano plots for individual modifications")
@@ -738,6 +762,9 @@ def differential_transcript_modification_condition_comparison(args):
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_transcripts_in_one_volcano_plot_{mod_code}.png", dpi=500
                     )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{comparison}_all_transcripts_in_one_volcano_plot_{mod_code}.svg", format="svg"
+                    )
             else:
                 fig1 = diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                     args.chrom,
@@ -751,6 +778,9 @@ def differential_transcript_modification_condition_comparison(args):
                     os.makedirs(f"{args.output_folder}/{comparison}/{mod_code}", exist_ok=True)
                     fig1.savefig(
                         f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.png", dpi=500
+                    )
+                    fig1.savefig(
+                        f"{args.output_folder}/{comparison}/{mod_code}/{args.chrom}_{comparison}_volcano_plot_{mod_code}.svg", format="svg"
                     )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons_dict:
@@ -1887,8 +1917,14 @@ def gene_expression_and_modification_analysis(args):
                 fig1.savefig(
                     f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.png", dpi=500
                 )
+                fig1.savefig(
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_in_one_volcano_plot.svg", format="svg"
+                )
                 fig2.savefig(
                     f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.png"
+                )
+                fig2.savefig(
+                    f"{args.output_folder}/{comparison}/{comparison}_all_chromosomes_grid_volcano_plot.svg", format="svg"
                 )
         else:
             fig1 = diff_gene_mod_cond_generate_volcano_plot_single_chr(
@@ -1901,7 +1937,10 @@ def gene_expression_and_modification_analysis(args):
                 os.makedirs(args.output_folder, exist_ok=True)
                 os.makedirs(f"{args.output_folder}/{comparison}", exist_ok=True)
                 fig1.savefig(
-                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png",dpi=500
+                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.png", dpi=500
+                )
+                fig1.savefig(
+                    f"{args.output_folder}/{comparison}/{args.chrom}_{comparison}_volcano_plot.svg", format="svg"
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_gene_mod_comparisons_dict.keys():
@@ -2285,6 +2324,9 @@ def transcript_expression_and_modification_analysis(args):
                 os.makedirs(f"{args.output_folder}/{comparison_key}", exist_ok=True)
                 fig1.savefig(
                     f"{args.output_folder}/{comparison_key}/{comparison_key}_all_transcripts_in_one_volcano_plot.png", dpi=500
+                )
+                fig1.savefig(
+                    f"{args.output_folder}/{comparison_key}/{comparison_key}_all_transcripts_in_one_volcano_plot.svg", format="svg"
                 )
     logger.info("Collect significant differentially modified positions")
     for comparison in DmodE_object.diff_transcript_mod_comparisons:

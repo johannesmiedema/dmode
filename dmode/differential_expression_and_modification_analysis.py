@@ -7,6 +7,7 @@ import seaborn as sns
 import os
 import warnings
 from scipy.stats import linregress
+from adjustText import adjust_text
 
 logger = logging.getLogger(__name__)
   
@@ -134,18 +135,16 @@ def gene_expression_vs_modification_differcence_scatterplot(
                 df[(df['mod_freq_diff'] < 0) & (df['log2FoldChange'] < 0)],
                 df[(df['mod_freq_diff'] > 0) & (df['log2FoldChange'] < 0)],
             ]
+            texts = []
             for quad in quads:
                 if not quad.empty:
                     for _, point in quad.nlargest(n, 'distance_from_origin').iterrows():
-                        ax.annotate(
-                            point[name_col],
-                            (point['mod_freq_diff'], point['log2FoldChange']),
-                            xytext=(5, 5),
-                            textcoords='offset points',
-                            fontsize=7,
-                            alpha=0.9,
-                            arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
-                        )
+                        texts.append(ax.text(
+                            point['mod_freq_diff'], point['log2FoldChange'],
+                            point[name_col], fontsize=7, alpha=0.9,
+                        ))
+            if texts:
+                adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5))
 
         # ── helper: shared axis decoration ──────────────────────────────────
         def _decorate_ax(ax, title_suffix=''):
@@ -199,6 +198,7 @@ def gene_expression_vs_modification_differcence_scatterplot(
         prefix = 'transcript' if operational_level == 'transcriptome' else 'gene'
         if effective_output_dir:
             fig.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_combined.png'))
+            fig.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_combined.svg'), format='svg')
         figures[modtype]['combined'] = fig
 
         # Save merged data for HTML report
@@ -232,6 +232,7 @@ def gene_expression_vs_modification_differcence_scatterplot(
 
             if effective_output_dir:
                 fig_cat.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_{cat_name}.png'))
+                fig_cat.savefig(os.path.join(mod_output_dir, f'{prefix}_expression_vs_{modtype}_difference_scatterplot_{cat_name}.svg'), format='svg')
             figures[modtype][cat_name] = fig_cat
 
     return figures            
@@ -455,19 +456,16 @@ def expression_modification_correlation_scatterplot(
         ]
         
         # Annotate top 15 entities from each quadrant
+        texts = []
         for quad_df in quadrants_for_annotation:
             if not quad_df.empty:
-                top_entities = quad_df.nlargest(15, 'distance_from_origin')
-                for _, point in top_entities.iterrows():
-                    ax.annotate(
-                        point[entity_name_col],
-                        (point['mod_freq_diff'], point['log2FoldChange']),
-                        xytext=(5, 5),
-                        textcoords='offset points',
-                        fontsize=7,
-                        alpha=0.9,
-                        arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5)
-                    )
+                for _, point in quad_df.nlargest(15, 'distance_from_origin').iterrows():
+                    texts.append(ax.text(
+                        point['mod_freq_diff'], point['log2FoldChange'],
+                        point[entity_name_col], fontsize=7, alpha=0.9,
+                    ))
+        if texts:
+            adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', alpha=0.6, lw=0.5))
         
         # Add reference lines and labels
         ax.axhline(0, color='grey', linestyle='--')
@@ -489,6 +487,7 @@ def expression_modification_correlation_scatterplot(
             mod_output_dir = os.path.join(effective_output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
             fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_expression_{modtype}_correlation_quadrants_single.png'))
+            fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_expression_{modtype}_correlation_quadrants_single.svg'), format='svg')
         figures[modtype] = fig
 
     return figures
@@ -648,37 +647,24 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
         
         # Annotate only the top 10 entities to avoid overcrowding
         top_10_entities = top_entities_info.head(10)[entity_name_col]
+        texts = []
         for entity in top_10_entities:
             entity_data = top_df[top_df[entity_name_col] == entity]
             if not entity_data.empty:
-                # Find the point that's most extreme (furthest from origin in normalized space)
                 entity_data_copy = entity_data.copy()
                 x_normalized = (entity_data_copy['mod_freq_diff'] - entity_data_copy['mod_freq_diff'].mean()) / entity_data_copy['mod_freq_diff'].std() if entity_data_copy['mod_freq_diff'].std() > 0 else 0
                 y_normalized = (entity_data_copy['log2FoldChange'] - entity_data_copy['log2FoldChange'].mean()) / entity_data_copy['log2FoldChange'].std() if entity_data_copy['log2FoldChange'].std() > 0 else 0
                 entity_data_copy['distance_from_origin'] = np.sqrt(x_normalized**2 + y_normalized**2)
-                
-                # Select the most extreme point for this entity
                 extreme_point = entity_data_copy.loc[entity_data_copy['distance_from_origin'].idxmax()]
                 mod_count = int(extreme_point['significant_mod_count'])
                 rank = list(top_10_entities).index(entity) + 1
-                
-                # Use smart positioning to avoid overlap
-                offset_x = 15 if extreme_point['mod_freq_diff'] >= 0 else -15
-                offset_y = 10 if extreme_point['log2FoldChange'] >= 0 else -10
-                ha = 'left' if extreme_point['mod_freq_diff'] >= 0 else 'right'
-                
-                ax.annotate(
+                texts.append(ax.text(
+                    extreme_point['mod_freq_diff'], extreme_point['log2FoldChange'],
                     f'#{rank} {entity}\n({mod_count} mods)',
-                    (extreme_point['mod_freq_diff'], extreme_point['log2FoldChange']),
-                    xytext=(offset_x, offset_y),
-                    textcoords='offset points',
-                    fontsize=9,
-                    fontweight='bold',
-                    color='black',
-                    ha=ha,
-                    va='center',
-                    arrowprops=dict(arrowstyle='->', color='black', alpha=0.8, lw=1.5)
-                )
+                    fontsize=9, fontweight='bold', color='black',
+                ))
+        if texts:
+            adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='->', color='black', alpha=0.8, lw=1.5))
         
         ax.axhline(0, color='grey', linestyle='--', alpha=0.7)
         ax.axvline(0, color='grey', linestyle='--', alpha=0.7)
@@ -696,6 +682,7 @@ def plot_top50_genes_with_most_number_of_significant_modifications(
             mod_output_dir = os.path.join(effective_output_dir, modtype)
             os.makedirs(mod_output_dir, exist_ok=True)
             fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_top30_{entity_label_plural.lower()}_most_significant_{modtype}_modifications.png'), dpi=300, bbox_inches='tight')
+            fig.savefig(os.path.join(mod_output_dir, f'{operational_level}_top30_{entity_label_plural.lower()}_most_significant_{modtype}_modifications.svg'), format='svg', bbox_inches='tight')
         figures[modtype] = fig
 
     return figures

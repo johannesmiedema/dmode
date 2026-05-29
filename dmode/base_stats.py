@@ -6,6 +6,7 @@ from sklearn.decomposition import PCA
 from functools import reduce
 import seaborn as sns
 import umap
+from adjustText import adjust_text
 from scipy.stats import pearsonr
 from matplotlib.offsetbox import AnchoredText
 from dmode.utility import gtf_to_df, moddict, moddict_mapping, moddict_reverse, moddict_mapping_reverse
@@ -122,13 +123,13 @@ def generate_UMAP_plot(
 
     # Optionally annotate each sample point
     if annotate_samples:
+        texts = []
         for i, sample in enumerate(sample_names):
-            ax.text(
-                umap_df["UMAP1"][i] + 0.1,
-                umap_df["UMAP2"][i] + 0.1,
-                sample,
-                fontsize=12, weight="bold", color="black", alpha=0.8
-            )
+            texts.append(ax.text(
+                umap_df["UMAP1"][i], umap_df["UMAP2"][i],
+                sample, fontsize=12, weight="bold", color="black", alpha=0.8
+            ))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 
     plt.tight_layout()
 
@@ -140,6 +141,11 @@ def generate_UMAP_plot(
             os.path.join(mod_folder, f"UMAP_{modification_name}.png"),
             format="png",
             dpi=300,
+            bbox_inches="tight"
+        )
+        fig.savefig(
+            os.path.join(mod_folder, f"UMAP_{modification_name}.svg"),
+            format="svg",
             bbox_inches="tight"
         )
     return fig
@@ -234,13 +240,13 @@ def generate_PCA_Plot(
 
     # Optionally annotate each sample point
     if annotate_samples:
+        texts = []
         for i, sample in enumerate(sample_names):
-            ax.text(
-                pca_df["PC1"][i] + 0.1,
-                pca_df["PC2"][i] + 0.1,
-                sample,
-                fontsize=12, weight="bold", color="black", alpha=0.8
-            )
+            texts.append(ax.text(
+                pca_df["PC1"][i], pca_df["PC2"][i],
+                sample, fontsize=12, weight="bold", color="black", alpha=0.8
+            ))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 
     plt.tight_layout()
 
@@ -252,6 +258,11 @@ def generate_PCA_Plot(
             os.path.join(mod_folder, f"PCA_{modification_name}.png"),
             format="png",
             dpi=300,
+            bbox_inches="tight"
+        )
+        fig.savefig(
+            os.path.join(mod_folder, f"PCA_{modification_name}.svg"),
+            format="svg",
             bbox_inches="tight"
         )
 
@@ -337,8 +348,13 @@ def generate_modsite_barplot(
             dpi=300,
             bbox_inches="tight"
         )
+        fig.savefig(
+            os.path.join(mod_folder, f"Modsite_Barplot_{modification_name}.svg"),
+            format="svg",
+            bbox_inches="tight"
+        )
 
-    return fig  
+    return fig
 
 
 def generate_modification_distribution_plot(
@@ -418,6 +434,11 @@ def generate_modification_distribution_plot(
             os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.png"),
             format="png",
             dpi=300,
+            bbox_inches="tight"
+        )
+        fig.savefig(
+            os.path.join(mod_folder, f"Mod_Distribution_{modification_name}.svg"),
+            format="svg",
             bbox_inches="tight"
         )
 
@@ -510,6 +531,11 @@ def generate_modification_violin_plot(
             os.path.join(mod_folder, f"Mod_Violin_{modification_name}.png"),
             format="png",
             dpi=300,
+            bbox_inches="tight"
+        )
+        fig.savefig(
+            os.path.join(mod_folder, f"Mod_Violin_{modification_name}.svg"),
+            format="svg",
             bbox_inches="tight"
         )
 
@@ -777,9 +803,19 @@ def barplot_intersections_database(
             dpi=300,
             bbox_inches="tight"
         )
+        fig_count.savefig(
+            os.path.join(mod_folder, f"Modsite_RMBase_Intersection_{modification_name}.svg"),
+            format="svg",
+            bbox_inches="tight"
+        )
         fig_prop.savefig(
             os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.png"),
             format="png",
+            bbox_inches="tight"
+        )
+        fig_prop.savefig(
+            os.path.join(mod_folder, f"Modsite_RMBase_Intersection_Proportion_{modification_name}.svg"),
+            format="svg",
             bbox_inches="tight"
         )
     return fig_count, fig_prop

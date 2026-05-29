@@ -2,6 +2,7 @@ import logging
 import warnings
 import pandas as pd
 import numpy as np
+from adjustText import adjust_text
 from pydeseq2.dds import DeseqDataSet
 from pydeseq2.default_inference import DefaultInference
 from pydeseq2.ds import DeseqStats
@@ -319,12 +320,11 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str = "", pval
     # Annotate top 10 most significant genes
     significant_df = result_df[upregulated | downregulated].copy()
     if len(significant_df) > 0:
-        # Sort by significance and take top 10
         top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_padj')
-        
+        texts = []
         for _, row in top_sig.iterrows():
-            ax.text(row['log2FoldChange'], row['neg_log_padj'], row[name], 
-                    fontsize=6, color='black', ha='center', va='bottom')
+            texts.append(ax.text(row['log2FoldChange'], row['neg_log_padj'], row[name], fontsize=6, color='black'))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
     
     # Decorations - scientific style
     ax.set_xlabel('Log$_2$ fold change', fontsize=16)
@@ -789,16 +789,18 @@ def diff_exp_pca_plot(
     ax.add_artist(text_box)
 
     if annotate_samples:
+        texts = []
         for i, sample in enumerate(sample_names):
-            ax.text(
-                pca_df["PC1"][i] + 0.1,
-                pca_df["PC2"][i] + 0.1,
+            texts.append(ax.text(
+                pca_df["PC1"][i],
+                pca_df["PC2"][i],
                 sample,
                 fontsize=12,
                 weight="bold",
                 color="black",
                 alpha=0.8,
-            )
+            ))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 
     plt.tight_layout()
 

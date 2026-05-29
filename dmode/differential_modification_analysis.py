@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 from scipy.stats import fisher_exact
+from adjustText import adjust_text
 from dmode.utility import convert_bed_to_df, gtf_to_df
 import numpy as np
 from math import log, exp, isinf
@@ -1045,7 +1046,7 @@ def diff_gene_mod_cond_generate_volcano_plots(
         if len(significant_df) > 0:
             # Sort by significance and take top 10
             top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
-            
+            texts = []
             for _, row in top_sig.iterrows():
                 color = color_decrease if row['mod_freq_diff'] < 0 else color_increase
                 pos_parts = str(row['positions']).split(':')
@@ -1057,8 +1058,9 @@ def diff_gene_mod_cond_generate_volcano_plots(
                 else:
                     base_label = str(row['positions'])
                 label = _compose_volcano_label(row, base_label, [["gene_name"], ["gene_id"]])
-                ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
-                        fontsize=6, color=color, ha='center', va='bottom')
+                texts.append(ax.text(row['mod_freq_diff'], row['neg_log_p'], label,
+                                     fontsize=6, color=color))
+            adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 
         # Decorations - scientific style
         ax.set_xlabel('Modification frequency\ndifference (%)', fontsize=11)
@@ -1220,7 +1222,7 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(
     if len(significant_df) > 0:
         # Sort by significance and take top 10
         top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
-        
+        texts = []
         for _, row in top_sig.iterrows():
             pos_parts = str(row['positions']).split(':')
             strand_token = row['strand'] if 'strand' in row.index and pd.notna(row['strand']) else (pos_parts[3] if len(pos_parts) >= 4 else None)
@@ -1231,12 +1233,12 @@ def diff_gene_mod_cond_generate_volcano_plot_single_chr(
             else:
                 base_label = str(row['positions'])
             label = _compose_volcano_label(row, base_label, [["gene_name"], ["gene_id"]])
-            ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
-                    fontsize=6, color='black', ha='center', va='bottom')
+            texts.append(ax.text(row['mod_freq_diff'], row['neg_log_p'], label, fontsize=6, color='black'))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
     # Decorations - scientific style
     ax.set_xlabel('Modification frequency difference (%)', fontsize=16)
     ax.set_ylabel('-log$_{10}$(p-adjusted)', fontsize=16)
-    
+
     # Threshold lines
     ax.axhline(y=-np.log10(alpha), color='black', linestyle='--', linewidth=1.0, alpha=0.5)
     ax.axvline(x=4, color='black', linestyle='--', linewidth=1.0, alpha=0.5)
@@ -1847,13 +1849,12 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(
     if len(significant_df) > 0:
         # Sort by significance and take top 10
         top_sig = significant_df.nlargest(min(10, len(significant_df)), 'neg_log_p')
-        
+        texts = []
         for _, row in top_sig.iterrows():
             pos_parts = str(row['positions']).split(':')
             chrom_token = pos_parts[0] if len(pos_parts) >= 1 else str(row['positions'])
             chrom_parts = chrom_token.split('|')
             chrom_clean = chrom_parts[-1] if chrom_parts else chrom_token
-            # use the first coordinate after the header as the position for brevity
             coord_token = pos_parts[1] if len(pos_parts) >= 2 else pos_parts[-1] if pos_parts else ""
             base_label = f"{chrom_clean}:{coord_token}" if coord_token else chrom_clean
             label = _compose_label_no_paren(
@@ -1861,8 +1862,8 @@ def diff_transcript_mod_cond_generate_volcano_plot_single_chr(
                 base_label,
                 [["transcript_name"], ["gene_name"], ["transcript_id"], ["gene_id"]],
             )
-            ax.text(row['mod_freq_diff'], row['neg_log_p'], label, 
-                    fontsize=6, color='black', ha='center', va='bottom')
+            texts.append(ax.text(row['mod_freq_diff'], row['neg_log_p'], label, fontsize=6, color='black'))
+        adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle='-', color='gray', lw=0.5))
 
     # Decorations - scientific style
     ax.set_xlabel('Modification frequency difference (%)', fontsize=16)
