@@ -3,7 +3,8 @@ import logging
 import pandas as pd
 from tqdm import tqdm
 from dmode.differential_expression_analysis import (merge_single_sample_feature_count_tables,
-                                                    merge_single_sample_salmon_count_tables)
+                                                    merge_single_sample_salmon_count_tables,
+                                                    merge_single_sample_oarfish_count_tables)
 
 logger = logging.getLogger(__name__)
 
@@ -420,7 +421,7 @@ class DmodE:
         # data_list = os.listdir(self.data_folder
 
         # Read all files
-        self.diff_transcript_exp_count_df, self.diff_transcript_exp_conditions_df = merge_single_sample_salmon_count_tables(input_files = self.diff_transcript_exp_data_files,
+        self.diff_transcript_exp_count_df, self.diff_transcript_exp_conditions_df = merge_single_sample_oarfish_count_tables(input_files = self.diff_transcript_exp_data_files,
                                                                                                                             conditions = self.diff_transcript_exp_conditions, 
                                                                                                                             samplenames = self.diff_transcript_exp_samplenames, 
                                                                                                                             output_folder=output_folder) 

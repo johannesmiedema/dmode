@@ -760,6 +760,7 @@ def diff_gene_mod_cond_extraction(dmode_obj, correction_method="SLIM", output_fo
             output_df.loc[valid_mask, "padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df.loc[valid_mask,"pvalue"],output_folder=output_folder)
         if correction_method == "bh":
             output_df.loc[valid_mask, "padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df.loc[valid_mask,"pvalue"])
+        output_df.loc[output_df["padj"] == 0, "padj"] = 2.2250738585072014e-308
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparison = f"{cond_level}_VS_{ref_level}"
         comparisons_dict[comparison] = pd.DataFrame(output_df)
@@ -1520,6 +1521,7 @@ def diff_transcript_mod_cond_extraction(dmode_obj, correction_method="SLIM", out
             output_df.loc[valid_mask, "padj"] = SLIMfunc(dmode_obj=dmode_obj,raw_pvalues=output_df.loc[valid_mask,"pvalue"],output_folder=output_folder)
         if correction_method == "bh":
             output_df.loc[valid_mask, "padj"] = benjamini_hochberg(dmode_obj=dmode_obj,pvals=output_df.loc[valid_mask,"pvalue"])
+        output_df.loc[output_df["padj"] == 0, "padj"] = 2.2250738585072014e-308
         output_df["neg_log_p"] = -np.log10(output_df["padj"])
         comparisons_dict[f"{cond_level}_VS_{ref_level}"] = pd.DataFrame(output_df)
         outer_join_comparisons_dict[f"{cond_level}_VS_{ref_level}"] = outer_join_df

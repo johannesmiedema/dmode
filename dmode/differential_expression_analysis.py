@@ -60,6 +60,52 @@ def merge_single_sample_feature_count_tables(input_files: list, conditions: list
         df.to_csv(output_file, sep="\t", index=False)
     return df,condition_dict
 
+
+def merge_single_sample_oarfish_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
+    """
+    Merge multiple Oarfish quantification files into a single count matrix.
+    
+    This function combines individual Oarfish output files from multiple samples
+    into a unified count matrix for differential expression analysis.
+    
+    Parameters
+    ----------
+    input_files : list
+        List of file paths to Oarfish quantification .tsv files (one per sample).
+    conditions : list
+        List of condition labels corresponding to each sample (e.g., ['control', 'treatment']).
+    samplenames : list
+        List of sample names corresponding to each input file.
+    output_folder : str
+        Directory path where the merged count table will be saved.
+    
+    Returns
+    -------
+    pd.DataFrame
+        Merged count matrix with transcripts/genes as rows and samples as columns.
+    dict
+        Dictionary mapping sample names to their corresponding conditions.
+    
+    Notes
+    -----
+    The function extracts gene/transcript IDs before the '|' separator.
+    The output file 'merged_oarfish_counts.tsv' is saved to the specified output folder.
+    """
+    df_temp = pd.read_csv(input_files[0], sep = "\t", header = 0)
+    df_temp["Name"] = [i.split(sep = "|")[0] for i in df_temp["tname"]]
+    df_construct = pd.DataFrame([[0 for i in range(len(samplenames))] for k in range(df_temp.shape[0])],columns=samplenames)
+    df = pd.concat([df_temp.iloc[:,0],df_construct], axis = 1)
+    df.columns = ["Name"] + samplenames
+    condition_dict = dict(zip(samplenames, conditions))
+    for input_file, samplename in zip(input_files, samplenames):
+        df_temp = pd.read_csv(input_file, sep = "\t", header = 0)
+        df[samplename] = df_temp["num_reads"]
+    if output_folder != "":
+        output_file = os.path.join(output_folder,"merged_oarfish_counts.tsv")
+        df.to_csv(output_file, sep="\t", index=False)
+    return df,condition_dict
+
+
 def merge_single_sample_salmon_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
     """
     Merge multiple Salmon quantification files into a single count matrix.
@@ -211,13 +257,6 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     cooks_filter=True,
     independent_filter=True,
     )
-    deseq_stats.run_wald_test()
-    #deseq_stats.p_values
-    # if deseq_stats.independent_filter:
-    #     deseq_stats._independent_filtering()
-    # else:
-    deseq_stats._p_value_adjustment()
-        #deseq_stats.padj
     deseq_stats.summary()
     result_df = deseq_stats.results_df
     if output_folder != "":
@@ -284,6 +323,7 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str = "", pval
     color_ns = '#BDBDBD'  # Gray for not significant
     
     # Calculate -log10(padj)
+    result_df.loc[result_df["padj"] == 0, "padj"] = 2.2250738585072014e-308
     result_df['neg_log_padj'] = -np.log10(result_df['padj'])
     
     # Create masks

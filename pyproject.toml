@@ -1,6 +1,6 @@
 [project]
 name= "dmode"
-version = "0.1"
+version = "1.0"
 description = "A differential modification site extraction CLI and python package"
 authors = [{ name = "Johannes Miedema, Stefan Pastore, Alexander Haehnel , Nicolo Alagna", email = "stpastor@uni-mainz.de" }]
 dependencies = [
@@ -17,6 +17,7 @@ dependencies = [
     "formulaic-contrasts",
     "pydeseq2",
     "umap-learn",
+    "adjustText",
     "seaborn",
     "polars==1.34.0",
     "pyranges"

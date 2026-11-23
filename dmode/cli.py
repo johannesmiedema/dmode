@@ -31,6 +31,7 @@ from dmode import (
     gtf_to_df,
     merge_single_sample_feature_count_tables,
     merge_single_sample_salmon_count_tables,
+    merge_single_sample_oarfish_count_tables,
     prepare_deseq_dataset,
     diff_exp_analysis,
     diff_exp_volcano_plot,
