@@ -1597,10 +1597,18 @@ def metagene_plot(args):
                 pd.read_csv(args.metadata, sep="\t", header=0)["Sample"]
             )
             samplenames = [str(i) for i in samplenames]
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, conditions=conditions, samplenames=samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id=args.gene_id, output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=data_files, 
+                                   conditions=conditions, samplenames=samplenames, normalization="density", 
+                                   coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, 
+                                   gene_id=args.gene_id, output_folder=args.output_folder,
+                                   smoothing=2, smooth_across_regions=True)
             
         else:
-            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, conditions=args.conditions, samplenames=args.samplenames, normalization="max", coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, gene_id=args.gene_id, output_folder=args.output_folder)
+            metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, 
+                                   conditions=args.conditions, samplenames=args.samplenames, normalization="density", 
+                                   coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, 
+                                   gene_id=args.gene_id, output_folder=args.output_folder,
+                                   smoothing=2, smooth_across_regions=True)
 
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)

@@ -1,6 +1,7 @@
 import logging
 import pandas as pd
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 import os
 from sklearn.decomposition import PCA
@@ -10,6 +11,7 @@ import umap
 
 logger = logging.getLogger(__name__)
 from scipy.stats import pearsonr
+from scipy.ndimage import gaussian_filter1d
 from matplotlib.offsetbox import AnchoredText
 from dmode.utility import gtf_to_df, moddict, moddict_reverse, moddict_mapping, moddict_mapping_reverse
 from tqdm import tqdm 
@@ -157,7 +159,7 @@ def metagene_stacked_barplot(df):
         warnings.simplefilter("ignore")
         # --- Create consistent color mapping for features ---
         features = np.unique(df["Feature"])
-        cmap = cm.get_cmap("tab20", len(features))  # categorical colormap
+        cmap = plt.get_cmap("tab20", len(features)) # categorical colormap
         color_map = {feature: cmap(i) for i, feature in enumerate(features)}
 
         # --------------------------
@@ -234,7 +236,36 @@ def metagene_stacked_barplot(df):
         plt.tight_layout()
         return fig, fig2
 
-def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_dim = 500, UTR3_dim = 500, CDS_dim = 1000, normalization = "max", gene_id = "", mod_type="", coverage_filter = 0, count_type="inclusive"):
+def smooth_by_region(values, UTR5_dim, CDS_dim, UTR3_dim, sigma, across_regions=False):
+    """Gaussian smoothing of a metagene curve.
+
+    sigma is the standard deviation of the Gaussian in bins (0 = no smoothing).
+    across_regions=False (default): each region (5'UTR, CDS, 3'UTR) is smoothed
+    on its own, with reflected edges, so signal never leaks across region
+    boundaries and the total of each region is preserved.
+    across_regions=True: the whole concatenated curve is smoothed in one pass.
+    The curve is continuous across the start and stop codon, but peaks next to
+    a boundary spread into the neighbouring region and region totals change
+    slightly (the overall total is preserved).
+    """
+    if not sigma or sigma <= 0:
+        return values
+    values = np.asarray(values, dtype=float)
+    if across_regions:
+        return gaussian_filter1d(values, sigma=sigma, mode="reflect")
+    out = values.copy()
+    start = 0
+    for dim in (UTR5_dim, CDS_dim, UTR3_dim):
+        out[start:start + dim] = gaussian_filter1d(values[start:start + dim], sigma=sigma, mode="reflect")
+        start += dim
+    return out
+
+
+def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, 
+                                            normalization = "max", gene_id = "", mod_type="", coverage_filter = 0, 
+                                            count_type="inclusive", smoothing = 0, smooth_across_regions = False):
+    #fig,(ax, ax2) = plt.subplots(nrows = 2, ncols= 1,figsize=(10,10))
+    fig,ax = plt.subplots(nrows = 1, ncols= 1)
     df = df.sort("Gene_id")
     if gene_id != "":
         df = df.filter(pl.col("Gene_id") == gene_id)
@@ -242,8 +273,13 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
         mod_type = moddict_mapping(mod_type)
         df = df.filter(pl.col("Modified_base_code") == mod_type)
     df = df.filter((pl.col("Nvalid_cov") + pl.col("Nnocall")) >= coverage_filter)
-    fig,(ax, ax2) = plt.subplots(nrows = 2, ncols= 1,figsize=(10,10))
+
+    if mod_type == "":
+        mod_string = "all"
+    else:
+        mod_string = mod_type
     for condition in tqdm(np.unique(conditions), total=len(np.unique(conditions))):
+        logger.info(f"Run {mod_string} analysis for {condition}")
         all_counter = 0
         all_combined_counter = np.zeros(UTR5_dim + CDS_dim + UTR3_dim)
         all_combined_coverage_counter = np.zeros(UTR5_dim + CDS_dim + UTR3_dim)
@@ -507,8 +543,17 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
                 single_coverage_counter_max = sum(single_coverage_counter)
             elif normalization == "mean":
                 single_counter_max = np.mean(np.array(single_counter)) 
-                single_coverage_counter_max = np.mean(np.array(single_coverage_counter))   
+                single_coverage_counter_max = np.mean(np.array(single_coverage_counter))
+            elif normalization == "density":
+                # Site-weighted: no per-gene normalisation, raw counts are summed
+                # over genes and divided by the total number of sites after the loop
+                single_counter_max = 1
+                single_coverage_counter_max = 1
+            else:
+                raise ValueError("normalization must be 'max', 'sum', 'mean' or 'density'")
 
+            if sum(single_counter) == 0:
+                continue
             if not single_counter_max == 0 and not single_coverage_counter_max == 0:
                 relative_combined_counter = np.array(single_counter) / single_counter_max
                 relative_combined_coverage_counter = np.array(single_coverage_counter) / single_coverage_counter_max
@@ -518,18 +563,27 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
             else:
                 continue
 
-        relative_all_combined_counter = all_combined_counter / all_counter  
-        relative_all_combined_coverage_counter = all_combined_coverage_counter / all_counter
+        if normalization == "density":
+            # Fraction of all sites of this condition in each bin (sums to 1)
+            relative_all_combined_counter = all_combined_counter / all_combined_counter.sum()
+            relative_all_combined_coverage_counter = all_combined_coverage_counter / all_combined_coverage_counter.sum()
+        else:
+            relative_all_combined_counter = all_combined_counter / all_counter
+            relative_all_combined_coverage_counter = all_combined_coverage_counter / all_counter
+        relative_all_combined_counter = smooth_by_region(relative_all_combined_counter, UTR5_dim, CDS_dim, UTR3_dim, smoothing, smooth_across_regions)
+        relative_all_combined_coverage_counter = smooth_by_region(relative_all_combined_coverage_counter, UTR5_dim, CDS_dim, UTR3_dim, smoothing, smooth_across_regions)
+
+
         ax.plot([i for i in range(len(relative_all_combined_counter))],relative_all_combined_counter, label = condition)
-        ax2.plot([i for i in range(len(relative_all_combined_coverage_counter))],relative_all_combined_coverage_counter, label = condition)
+        #ax2.plot([i for i in range(len(relative_all_combined_coverage_counter))],relative_all_combined_coverage_counter, label = condition)
 
     
     
     # Vertical lines for boundaries
     ax.axvline(x=UTR5_dim - 1, color='black', linestyle='--', linewidth=1)
     ax.axvline(x=UTR5_dim + CDS_dim - 1, color='black', linestyle='--', linewidth=1)
-    ax2.axvline(x=UTR5_dim - 1, color='black', linestyle='--', linewidth=1)
-    ax2.axvline(x=UTR5_dim + CDS_dim - 1, color='black', linestyle='--', linewidth=1)
+    #ax2.axvline(x=UTR5_dim - 1, color='black', linestyle='--', linewidth=1)
+    #ax2.axvline(x=UTR5_dim + CDS_dim - 1, color='black', linestyle='--', linewidth=1)
 
     # Add region labels on x-axis
     ax.set_xticks([
@@ -537,14 +591,14 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
         UTR5_dim + CDS_dim / 2,                   # middle of CDS
         UTR5_dim + CDS_dim + UTR3_dim / 2         # middle of 3′UTR
     ])
-    ax2.set_xticks([
-        UTR5_dim / 2,                             # middle of 5′UTR
-        UTR5_dim + CDS_dim / 2,                   # middle of CDS
-        UTR5_dim + CDS_dim + UTR3_dim / 2         # middle of 3′UTR
-    ])
+    #ax2.set_xticks([
+    #    UTR5_dim / 2,                             # middle of 5′UTR
+    #    UTR5_dim + CDS_dim / 2,                   # middle of CDS
+    #    UTR5_dim + CDS_dim + UTR3_dim / 2         # middle of 3′UTR
+    #])
     
     ax.set_xticklabels(["5′UTR", "CDS", "3′UTR"])
-    ax2.set_xticklabels(["5′UTR", "CDS", "3′UTR"])
+    #ax2.set_xticklabels(["5′UTR", "CDS", "3′UTR"])
 
     # Optional: extend x-limits to fit the labels nicely
     total_length = UTR5_dim + CDS_dim + UTR3_dim
@@ -552,18 +606,27 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
     #    ax.set_ylim(0,1)
     #    ax2.set_ylim(0,1)
     ax.set_xlim(0,total_length)
-    ax2.set_xlim(0, total_length)
-    ax.set_ylabel("Relative modification site abundance")
-    ax2.set_ylabel("Relative coverage at modification sites")
+    #ax2.set_xlim(0, total_length)
+    if normalization == "max":
+        ax.set_ylabel("Min/max norm. mod. site abundance")
+    elif normalization == "mean":
+        ax.set_ylabel("Mean mod. site abundance")
+    elif normalization == "sum":
+        ax.set_ylabel("Density")
+    elif normalization == "density":
+        ax.set_ylabel("Density")
+    #ax2.set_ylabel("Relative coverage at modification sites")
 
     # Legend
-    ax2.legend(bbox_to_anchor=(1.01, 1))
+    ax.legend(bbox_to_anchor=(1.01, 1))
 
     plt.tight_layout()
     return fig
 
 
-def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplenames, normalization="max", coverage_filter=0, mod_type="", gene_id="", output_folder=""):
+def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplenames, 
+                           normalization="max", coverage_filter=0, mod_type="", gene_id="", 
+                           output_folder="", smoothing=2, smooth_across_regions=True):
     # Keep only necessary columns to reduce memory
     gene_body_df = gene_body_df.select([
         "seqname", "start", "end", "feature", "strand",
@@ -664,9 +727,13 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
     feature_distribution_df = pl.concat(feature_distributions)
     fig, fig2 = metagene_stacked_barplot(feature_distribution_df)
     #Intronic regions included
-    fig3 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, count_type="inclusive")
+    fig3 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, 
+                                                   normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, 
+                                                   count_type="inclusive", smoothing=smoothing, smooth_across_regions=smooth_across_regions)
     #Exonic regions only
-    fig4 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, count_type="exclusive")
+    fig4 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, 
+                                                   normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, 
+                                                   count_type="exclusive", smoothing=smoothing, smooth_across_regions=smooth_across_regions)
     if output_folder != "":  
         if not os.path.exists(os.path.join(output_folder,f"statistics")):
             os.makedirs(os.path.join(output_folder,f"statistics"), exist_ok=True)
