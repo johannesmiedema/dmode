@@ -90,15 +90,23 @@ def merge_single_sample_oarfish_count_tables(input_files: list, conditions: list
     -----
     The function extracts gene/transcript IDs before the '|' separator.
     The output file 'merged_oarfish_counts.tsv' is saved to the specified output folder.
+    
+    Reads oarfish's native ``.quant`` output (columns ``tname``, ``len``, ``num_reads``).
+    Transcript IDs are taken before the first '|' (GENCODE headers), as for Salmon.
+    All files must come from the same oarfish index (identical row order).
     """
     df_temp = pd.read_csv(input_files[0], sep = "\t", header = 0)
+
     df_temp["Name"] = [i.split(sep = "|")[0] for i in df_temp["tname"]]
     df_construct = pd.DataFrame([[0 for i in range(len(samplenames))] for k in range(df_temp.shape[0])],columns=samplenames)
-    df = pd.concat([df_temp.iloc[:,0],df_construct], axis = 1)
+    df = pd.concat([df_temp["Name"],df_construct], axis = 1)
     df.columns = ["Name"] + samplenames
     condition_dict = dict(zip(samplenames, conditions))
+    first_tnames = df_temp["tname"]
     for input_file, samplename in zip(input_files, samplenames):
         df_temp = pd.read_csv(input_file, sep = "\t", header = 0)
+        if not df_temp["tname"].equals(first_tnames):
+            raise ValueError(f"{input_file} lists other transcripts (or another order) than {input_files[0]}; all oarfish files must come from the same index")
         df[samplename] = df_temp["num_reads"]
     if output_folder != "":
         output_file = os.path.join(output_folder,"merged_oarfish_counts.tsv")
@@ -185,8 +193,9 @@ def prepare_deseq_dataset(counts_df: pd.DataFrame, condition_dict: dict) -> Dese
     - Model refitting
     """
     counts_df_iteration = pd.DataFrame(counts_df.set_index("Name", inplace=False))
-    #Transform every number to integer
-    counts_df_iteration = counts_df_iteration.astype(int)
+    # DESeq2 needs integers. Round (not truncate): oarfish/salmon write fractional EM
+    # estimates such as 0.9999999999999999, which astype(int) alone would turn into 0
+    counts_df_iteration = counts_df_iteration.round().astype(int)
     metadata_df = pd.DataFrame.from_dict(condition_dict, orient="index", columns=["condition"])
     deseq_dataset = DeseqDataSet(
         counts=counts_df_iteration.T,
@@ -257,6 +266,9 @@ def diff_exp_analysis(counts_df: pd.DataFrame, condition_dict: dict, output_fold
     cooks_filter=True,
     independent_filter=True,
     )
+    # summary() runs the Wald test, Cook's filtering and independent filtering + BH in
+    # the DESeq2 order. Do not call _p_value_adjustment() beforehand: summary() would then
+    # see an existing padj and skip independent filtering (fewer discoveries than DESeq2).
     deseq_stats.summary()
     result_df = deseq_stats.results_df
     if output_folder != "":
@@ -322,9 +334,10 @@ def diff_exp_volcano_plot(result_df: pd.DataFrame, output_folder: str = "", pval
     color_increase = '#D73027'  # Red for increase
     color_ns = '#BDBDBD'  # Gray for not significant
     
-    # Calculate -log10(padj)
-    result_df.loc[result_df["padj"] == 0, "padj"] = 2.2250738585072014e-308
-    result_df['neg_log_padj'] = -np.log10(result_df['padj'])
+    # Calculate -log10(padj). padj can underflow to exactly 0 for very strong effects;
+    # -log10(0) = inf would drop those genes (and their labels) from the plot, so clip to
+    # the smallest positive float for plotting only (padj in the result tables stays 0)
+    result_df['neg_log_padj'] = -np.log10(result_df['padj'].clip(lower=np.finfo(float).tiny))
     
     # Create masks
     upregulated = (result_df["padj"] < pvalue_threshold) & (result_df["log2FoldChange"] > lfc_threshold)

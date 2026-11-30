@@ -3,6 +3,7 @@ import os
 import numpy as np
 import sys
 import pandas as pd
+from dmode.differential_modification_analysis import DEFAULT_MIN_FREQ_DIFF
 from dmode import (
     log,
     exp,
@@ -388,12 +389,14 @@ def differential_gene_modification_condition_comparison(args):
                     "",
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     annotation_df=comparison_annotations.get(comparison),
                 )
                 fig2 = diff_gene_mod_cond_generate_volcano_plots(
                     DmodE_object.diff_gene_mod_chr_names,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     annotation_df=comparison_annotations.get(comparison),
                 )
 
@@ -417,6 +420,7 @@ def differential_gene_modification_condition_comparison(args):
                     args.chrom,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
@@ -438,6 +442,7 @@ def differential_gene_modification_condition_comparison(args):
                     "",
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     modtype=mod_code,
                     annotation_df=comparison_annotations.get(comparison),
                 )
@@ -445,6 +450,7 @@ def differential_gene_modification_condition_comparison(args):
                     DmodE_object.diff_gene_mod_chr_names,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     modtype=mod_code,
                     annotation_df=comparison_annotations.get(comparison),
                 )
@@ -469,6 +475,7 @@ def differential_gene_modification_condition_comparison(args):
                     args.chrom,
                     DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     modtype=mod_code,
                     annotation_df=comparison_annotations.get(comparison),
                 )
@@ -491,6 +498,7 @@ def differential_gene_modification_condition_comparison(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
+                min_freq_diff=args.min_freq_diff,
                 chr="",
                 output_folder=args.output_folder,
             )
@@ -500,6 +508,7 @@ def differential_gene_modification_condition_comparison(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
+                min_freq_diff=args.min_freq_diff,
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
@@ -717,6 +726,7 @@ def differential_transcript_modification_condition_comparison(args):
                     "",
                     DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
@@ -733,6 +743,7 @@ def differential_transcript_modification_condition_comparison(args):
                     args.chrom,
                     DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     annotation_df=comparison_annotations.get(comparison),
                 )
                 if args.output_folder != "":
@@ -754,6 +765,7 @@ def differential_transcript_modification_condition_comparison(args):
                     "",
                     DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     modtype=mod_code,
                     annotation_df=comparison_annotations.get(comparison),
                 )
@@ -772,6 +784,7 @@ def differential_transcript_modification_condition_comparison(args):
                     args.chrom,
                     DmodE_object.diff_transcript_mod_comparisons_dict[comparison],
                     alpha=args.alpha,
+                    min_freq_diff=args.min_freq_diff,
                     modtype=mod_code,
                     annotation_df=comparison_annotations.get(comparison),
                 )
@@ -795,6 +808,7 @@ def differential_transcript_modification_condition_comparison(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
+                min_freq_diff=args.min_freq_diff,
                 chr="",
                 output_folder=args.output_folder,
             )
@@ -804,6 +818,7 @@ def differential_transcript_modification_condition_comparison(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha,
+                min_freq_diff=args.min_freq_diff,
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
@@ -1350,13 +1365,25 @@ def gene_basic_statistics(args):
         except Exception as e:
             logger.warning(f"Could not generate UMAP plot for modification {mod} due to error: {e}")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        try:
+            generate_modsite_barplot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modsite_barplot for modification {mod} due to error: {e}")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        try:
+            generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modification_distribution_plot for modification {mod} due to error: {e}")
         logger.info(f"Violin plot modification probability distribution {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        try:
+            generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modification_violin_plot for modification {mod} due to error: {e}")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        try:
+            generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_gene_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="gene")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_sample_to_sample_correlation_plot for modification {mod} due to error: {e}")
         
         if args.rmbase_database_file != "":
             logger.info(f"Generate intersection plots of modification sites with RMBase data for {mod}")
@@ -1515,18 +1542,36 @@ def transcript_basic_statistics(args):
     for possible_mod_code in possible_modifications:
         mod = moddict_mapping_reverse(possible_mod_code)
         if at_least_4_total:
-            logger.info(f"PCA for {mod}")
-            generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
-            logger.info(f"UMAP for {mod}")
-            generate_UMAP_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            try:
+                logger.info(f"PCA for {mod}")
+                generate_PCA_Plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            except Exception as e:
+                logger.warning(f"Could not generate PCA plot for modification {mod} due to error: {e}")
+            try:
+                logger.info(f"UMAP for {mod}")
+                generate_UMAP_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder,annotate_samples=False, operational_level="transcript")
+            except Exception as e:
+                logger.warning(f"Could not generate UMAP plot for modification {mod} due to error: {e}")
         logger.info(f"Barplot modification sites for {mod}")
-        generate_modsite_barplot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        try:
+            generate_modsite_barplot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modsite_barplot for modification {mod} due to error: {e}")
         logger.info(f"Plot modification probablity distribution for {mod}")
-        generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        try:
+            generate_modification_distribution_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modification_distribution_plot for modification {mod} due to error: {e}")
         logger.info(f"Violin plot modification probability distribution for {mod}")
-        generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        try:
+            generate_modification_violin_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_modification_violin_plot for modification {mod} due to error: {e}")
         logger.info(f"Sample to sample plot of modification sites for {mod}")
-        generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        try:
+            generate_sample_to_sample_correlation_plot(processed_dataframes=DmodE_object.basic_transcript_mod_dataframe_condition_dict,modification=possible_mod_code, output_folder=args.output_folder, operational_level="transcript")
+        except Exception as e:
+            logger.warning(f"Could not generate generate_sample_to_sample_correlation_plot for modification {mod} due to error: {e}")
     
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -1937,12 +1982,14 @@ def gene_expression_and_modification_analysis(args):
                 "",
                 DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 annotation_df=comparison_annotations.get(comparison),
             )
             fig2 = diff_gene_mod_cond_generate_volcano_plots(
                 DmodE_object.diff_gene_mod_chr_names,
                 DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 annotation_df=comparison_annotations.get(comparison),
             )
 
@@ -1966,6 +2013,7 @@ def gene_expression_and_modification_analysis(args):
                 args.chrom,
                 DmodE_object.diff_gene_mod_comparisons_dict[comparison],
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 annotation_df=comparison_annotations.get(comparison),
             )
             if args.output_folder != "":
@@ -1988,6 +2036,7 @@ def gene_expression_and_modification_analysis(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 chr="",
                 output_folder=args.output_folder,
             )
@@ -1997,6 +2046,7 @@ def gene_expression_and_modification_analysis(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
@@ -2045,16 +2095,16 @@ def gene_expression_and_modification_analysis(args):
         comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
         if mod_df is not None and exp_df is not None:
             logger.info(f"Eruption plot")
-            gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="genome")
+            gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="genome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             try:
                 logger.info("Eruption plot with expression/modification correlations")
-                expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="genome")
+                expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="genome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             except ValueError:
                 logger.error("Regression scatterplot could not be calculated from the data.")
                 pass
             try:
                 logger.info("Top 50 genes with most number of dignificant differential modification sites")
-                plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="genome")
+                plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="genome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             except ValueError:
                 logger.error("Top 50 genes plot could not be calculated from the data.")
     # Generate HTML report
@@ -2352,6 +2402,7 @@ def transcript_expression_and_modification_analysis(args):
                 "",
                 DmodE_object.diff_transcript_mod_comparisons_dict[comparison_key],
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 annotation_df=comparison_annotations.get(comparison_key),
             )
             if args.output_folder != "":
@@ -2373,6 +2424,7 @@ def transcript_expression_and_modification_analysis(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 chr="",
                 output_folder=args.output_folder,
             )
@@ -2382,6 +2434,7 @@ def transcript_expression_and_modification_analysis(args):
                 ref_level=reference_level,
                 cond_level=cond_level,
                 alpha=args.alpha_modification,
+                min_freq_diff=args.min_freq_diff,
                 chr=args.chrom,
                 output_folder=args.output_folder,
             )
@@ -2430,17 +2483,17 @@ def transcript_expression_and_modification_analysis(args):
         comparison_data = {'modification': mod_df, 'expression': exp_df, 'annotation': annotation_df}
         if mod_df is not None and exp_df is not None:
             logger.info(f"Eruption plot")
-            gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome")
+            gene_expression_vs_modification_differcence_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             try:
                 logger.info("Eruption plot with expression/modification correlations")
-                expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome")
+                expression_modification_correlation_scatterplot(comparison_data, args.output_folder, operational_level="transcriptome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             except ValueError:
                 logger.error("Regression scatterplot could not be calculated from the data.")
                 pass
             try:
 
                 logger.info("Top 50 transcripts with most number of dignificant differential modification sites")
-                plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="transcriptome")
+                plot_top50_genes_with_most_number_of_significant_modifications(comparison_data, args.output_folder, operational_level="transcriptome", min_freq_diff=args.min_freq_diff, alpha_modification=args.alpha_modification, alpha_expression=args.alpha_expression)
             except ValueError:
                 logger.error("Top 50 transcripts plot could not be calculated from the data.")
                 pass
@@ -2836,6 +2889,11 @@ def main():
         default="SLIM",
     )
     optional_gene_mod.add_argument(
+        "--min_freq_diff","-e",dest="min_freq_diff",type=float,
+        help="Minimum absolute modification frequency difference (percentage points) for a site to count as differentially modified, in addition to the adjusted p-value threshold. Applied to the significant-site tables, volcano plots and expression x modification plots.",
+        default=DEFAULT_MIN_FREQ_DIFF
+    )
+    optional_gene_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -2926,6 +2984,11 @@ def main():
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
+    )
+    optional_transcript_mod.add_argument(
+        "--min_freq_diff","-e",dest="min_freq_diff",type=float,
+        help="Minimum absolute modification frequency difference (percentage points) for a site to count as differentially modified, in addition to the adjusted p-value threshold. Applied to the significant-site tables, volcano plots and expression x modification plots.",
+        default=DEFAULT_MIN_FREQ_DIFF
     )
     optional_transcript_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
@@ -3165,6 +3228,11 @@ def main():
         default="SLIM",
     )
     optional_gene_expr_mod.add_argument(
+        "--min_freq_diff","-e",dest="min_freq_diff",type=float,
+        help="Minimum absolute modification frequency difference (percentage points) for a site to count as differentially modified, in addition to the adjusted p-value threshold. Applied to the significant-site tables, volcano plots and expression x modification plots.",
+        default=DEFAULT_MIN_FREQ_DIFF
+    )
+    optional_gene_expr_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
         help=f"Specify modification type(s) to analyze. Options: {list(BASE_MODIFICATION_TYPE_DICT.keys())}. If not provided, all modification types present in the data will be analyzed.",
         default=None
@@ -3265,6 +3333,11 @@ def main():
         "--p_value_correction","-v",dest="pvalue_correction",type=str,
         help="Select a pvalue correction method for modification detection. (SLIM (Significance Level-based Iterative Method) or bh (Benjamini-Hochberg))",
         default="SLIM",
+    )
+    optional_transcript_expr_mod.add_argument(
+        "--min_freq_diff","-e",dest="min_freq_diff",type=float,
+        help="Minimum absolute modification frequency difference (percentage points) for a site to count as differentially modified, in addition to the adjusted p-value threshold. Applied to the significant-site tables, volcano plots and expression x modification plots.",
+        default=DEFAULT_MIN_FREQ_DIFF
     )
     optional_transcript_expr_mod.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
