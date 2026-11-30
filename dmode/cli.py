@@ -52,6 +52,7 @@ from dmode import (
     plot_top50_genes_with_most_number_of_significant_modifications,
     prepare_gene_body_coverage,
     metagene_body_coverage,
+    metagene_differential,
     _append_positions_column,
     _prepare_gene_annotation_lookup,
     _prepare_transcript_annotation_lookup,
@@ -1536,7 +1537,28 @@ def metagene_plot(args):
     # Create function-specific output folder
     args.output_folder = os.path.join(args.output_folder, "metagene_plot")
     os.makedirs(args.output_folder, exist_ok=True)
-    
+
+    ###### DIFFERENTIAL METAGENE (gained / lost / all tested sites from a DModE diff table) ######
+    if args.diff_table:
+        logger.info("Differential metagene from %s", args.diff_table)
+        _, gene_body_df = prepare_gene_body_coverage(gtf_file=args.gtf_file)
+        diff_df = pd.read_csv(args.diff_table, sep="\t")
+        if args.modification:
+            mod_types = [BASE_MODIFICATION_TYPE_DICT.get(m, m) for m in args.modification]
+        else:
+            mod_types = sorted(diff_df["mod_type"].dropna().unique().tolist())
+        for mod in mod_types:
+            metagene_differential(diff_df, gene_body_df, alpha=args.diff_alpha, min_freq_diff=args.diff_min_freq_diff,
+                                  mod_type=mod, bins=tuple(args.metagene_bins), smoothing=args.metagene_smoothing,
+                                  smooth_across_regions=args.smooth_across_regions,
+                                  output_folder=os.path.join(args.output_folder, "differential"),
+                                  condition_name=os.path.basename(args.diff_table).split("_VS_")[0]
+                                  if "_VS_" in os.path.basename(args.diff_table) else "",
+                                  min_sites_curve=args.metagene_min_sites)
+        if args.metadata == "" and args.data_files == []:
+            _generate_report_if_possible(args.output_folder)
+            return
+
     ###### PREPROCESS DATA ######
     
     if args.metadata != "":
@@ -1601,14 +1623,18 @@ def metagene_plot(args):
                                    conditions=conditions, samplenames=samplenames, normalization="density", 
                                    coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, 
                                    gene_id=args.gene_id, output_folder=args.output_folder,
-                                   smoothing=2, smooth_across_regions=True)
+                                   smoothing=args.metagene_smoothing, smooth_across_regions=args.smooth_across_regions,
+                                   freq_filter=args.minimum_mod_frequency,
+                                   metagene_bins=tuple(args.metagene_bins), exact_smoothing=args.metagene_smoothing)
             
         else:
             metagene_body_coverage(gtf_df = gtf_df, gene_body_df = gene_body_df, data_files=args.data_files, 
                                    conditions=args.conditions, samplenames=args.samplenames, normalization="density", 
                                    coverage_filter=args.metagene_min_coverage, mod_type=possible_mod_code, 
                                    gene_id=args.gene_id, output_folder=args.output_folder,
-                                   smoothing=2, smooth_across_regions=True)
+                                   smoothing=args.metagene_smoothing, smooth_across_regions=args.smooth_across_regions,
+                                   freq_filter=args.minimum_mod_frequency,
+                                   metagene_bins=tuple(args.metagene_bins), exact_smoothing=args.metagene_smoothing)
 
     # Generate HTML report
     _generate_report_if_possible(args.output_folder)
@@ -2533,7 +2559,8 @@ def main():
     # Required arguments
     required_metagene_plot = metagene_plot_parser.add_argument_group('required arguments')
     # Input: require either a metadata file OR a list of data files
-    input_group = required_metagene_plot.add_mutually_exclusive_group(required=True)
+    # Input: a metadata file OR a list of data files (per-condition metagene) and/or --diff_table
+    input_group = required_metagene_plot.add_mutually_exclusive_group(required=False)
     input_group.add_argument(
         "--metadata","-m",dest="metadata",type= str,
         help="Path to metadatafile carrying the columns File and Condition",
@@ -2571,9 +2598,42 @@ def main():
         default="SLIM",
     )
     optional_metagene_plot.add_argument(
-        "--metagene_min_coverage", dest="metagene_min_coverage",nargs="+",type=str, 
+        "--metagene_min_coverage", dest="metagene_min_coverage",type=int, 
         help="Minimum coverage per site to be included in metagene plot generation",
         default=3
+    )
+    optional_metagene_plot.add_argument(
+        "--diff_table", dest="diff_table", type=str, default="",
+        help="DModE differential modification table (*_diff_gene_mod.tsv). Plots gained, lost and all tested sites "
+             "on the spliced 5'UTR/CDS/3'UTR template. Can be used without --metadata/--data-files."
+    )
+    optional_metagene_plot.add_argument(
+        "--diff_alpha", dest="diff_alpha", type=float, default=0.05,
+        help="padj threshold for gained/lost sites in the differential metagene (default 0.05, as the differential modification module)"
+    )
+    optional_metagene_plot.add_argument(
+        "--diff_min_freq_diff", dest="diff_min_freq_diff", type=float, default=10.0,
+        help="Minimum absolute modification frequency difference (percentage points) for gained/lost sites (default 10)"
+    )
+    optional_metagene_plot.add_argument(
+        "--metagene_bins", dest="metagene_bins", type=int, nargs=3, default=[20, 20, 20],
+        metavar=("UTR5", "CDS", "UTR3"),
+        help="Number of bins for 5'UTR, CDS and 3'UTR on the exact (spliced) metagene (default 20 20 20). "
+             "Each region spans one unit on the x axis and the y axis is density per unit length, "
+             "so curves are comparable between regions whatever the bin numbers."
+    )
+    optional_metagene_plot.add_argument(
+        "--metagene_min_sites", dest="metagene_min_sites", type=int, default=20,
+        help="Differential metagene: groups with fewer sites are shown as ticks at the site positions instead of a density curve (default 20)"
+    )
+    optional_metagene_plot.add_argument(
+        "--metagene_smoothing", dest="metagene_smoothing", type=float, default=1,
+        help="Gaussian smoothing of metagene curves, standard deviation in bins (0 = none; default 1)"
+    )
+    optional_metagene_plot.add_argument(
+        "--smooth_across_regions", dest="smooth_across_regions", action="store_true",
+        help="Smooth across the start/stop codon boundaries (default: smooth each region separately, "
+             "so peaks at the start/stop codon do not leak into the neighbouring region)"
     )
     optional_metagene_plot.add_argument(
         "--modification", dest="modification", nargs="+", type=str,
@@ -2753,7 +2813,7 @@ def main():
     )
     optional_gene_mod.add_argument(
         "--alpha", "-a", dest="alpha",type=float, help="Provide a threshold for statistical tests",
-        default=0.01
+        default=0.05
     )
     optional_gene_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
@@ -2845,7 +2905,7 @@ def main():
     optional_transcript_mod.add_argument(
         "--alpha", "-a", dest="alpha", type=float, 
         help="Provide a threshold for statistical tests",
-        default=0.01
+        default=0.05
     )
     optional_transcript_mod.add_argument(
         "--gene_of_interest", "-x", dest="chrom", type=str,
@@ -2938,7 +2998,7 @@ def main():
     optional_gene_exp.add_argument(
         "--alpha", "-a", dest="alpha", type=float, 
         help="Provide a threshold for statistical tests",
-        default=0.01
+        default=0.05
     )
     diff_gene_exp_cond_comparison_parser.set_defaults(func=differential_gene_expression_analysis)
 
@@ -3005,7 +3065,7 @@ def main():
     )
     optional_transcript_exp.add_argument(
         "--alpha", "-a", dest="alpha", type=float, help="Provide a threshold for statistical tests",
-        default=0.01
+        default=0.05
     )
     diff_transcript_exp_cond_comparison_parser.set_defaults(func=differential_transcript_expression_analysis)
 
@@ -3078,11 +3138,11 @@ def main():
     )
     optional_gene_expr_mod.add_argument(
         "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
-        default=0.01
+        default=0.05
     )
     optional_gene_expr_mod.add_argument(
         "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
-        default=0.01
+        default=0.05
     )
     optional_gene_expr_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,
@@ -3180,11 +3240,11 @@ def main():
     )
     optional_transcript_expr_mod.add_argument(
         "--alpha_modification", "-a", dest="alpha_modification",type=float, help="Provide a threshold for statistical tests on differential modification",
-        default=0.01
+        default=0.05
     )
     optional_transcript_expr_mod.add_argument(
         "--alpha_expression", "-A", dest="alpha_expression",type=float, help="Provide a threshold for statistical tests on differential expression",
-        default=0.01
+        default=0.05
     )
     optional_transcript_expr_mod.add_argument(
         "--chromosome","-x",dest="chrom",type=str,

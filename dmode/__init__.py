@@ -51,7 +51,10 @@ from dmode.base_stats import (generate_PCA_Plot,
                               barplot_intersections_database)
 
 from dmode.metagene_plot import (prepare_gene_body_coverage,
-                                 metagene_body_coverage)
+                                 metagene_body_coverage,
+                                 metagene_differential,
+                                 build_spliced_exon_table,
+                                 map_sites_to_metagene)
 #from dmode.QC import (generate_numberofreads_barplot
 #)
 
@@ -103,6 +106,9 @@ __all__ = [
     # metagene_plot
     'prepare_gene_body_coverage',
     'metagene_body_coverage',
+    'metagene_differential',
+    'build_spliced_exon_table',
+    'map_sites_to_metagene',
     # differential_expression_and_modification_analysis
     'gene_expression_vs_modification_differcence_scatterplot',
     'expression_modification_correlation_scatterplot',

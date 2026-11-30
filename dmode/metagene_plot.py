@@ -626,7 +626,10 @@ def metagene_modification_distribution_plot(df, gene_body_df, conditions, UTR5_d
 
 def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplenames, 
                            normalization="max", coverage_filter=0, mod_type="", gene_id="", 
-                           output_folder="", smoothing=2, smooth_across_regions=True):
+                           output_folder="", smoothing=2, smooth_across_regions=True, freq_filter=0,
+                           metagene_bins=(20, 20, 20), exact_smoothing=1):
+    exon_table = build_spliced_exon_table(gene_body_df)
+    exact_sites = []
     # Keep only necessary columns to reduce memory
     gene_body_df = gene_body_df.select([
         "seqname", "start", "end", "feature", "strand",
@@ -637,6 +640,9 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
         "Chromosome", "Start", "End", "Feature", "Strand",
         "Gene_id", "Gene_name", "Gene_type", "Transcript_id", "Feature_start", "Feature_end"
     ]
+
+    # GTF starts are 1-based inclusive; pyranges (like the modkit BED) is 0-based half-open
+    gene_body_df = gene_body_df.with_columns(pl.col("Start") - 1)
 
     # Convert gene body data to PyRanges (efficient interval representation)
     gene_body_pr = pr.PyRanges(
@@ -684,11 +690,25 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
         )
 
         # Efficient genomic overlap join
-        overlap_pr = modkit_pr.join(gene_body_pr, suffix="_gene")
+        overlap_pr = modkit_pr.join(gene_body_pr, strandedness="same", suffix="_gene")
         overlap_pr = overlap_pr.join(full_gene_body_pr, suffix="_full_body")
 
-        # Convert back to Polars DataFrame
+        # Convert back to Polars DataFrame. full_gene_body_pr has no strand and spans whole genomic
+        # regions, so the second join also hits every other gene/feature whose span contains the
+        # site (overlapping and nested genes). Keep only the span of the site's own gene and feature.
         overlap_df = pl.DataFrame(overlap_pr.df)
+        overlap_df = overlap_df.with_columns([overlap_df[c].cast(pl.Utf8) for c in overlap_df.columns if overlap_df[c].dtype == pl.Categorical])
+        overlap_df = overlap_df.filter((pl.col("Gene_id") == pl.col("Gene_id_full_body")) &
+                                       (pl.col("Feature") == pl.col("Feature_full_body")))
+
+        # Sites for the exact (spliced-coordinate) exon-only metagene
+        ex = modkit_df
+        if mod_type != "":
+            ex = ex.filter(pl.col("Modified_base_code").cast(pl.Utf8) == str(moddict_mapping(mod_type)))
+        ex = ex.filter(((pl.col("Nvalid_cov") + pl.col("Nnocall")) >= int(coverage_filter)) &
+                       (pl.col("Fraction_modified") >= float(freq_filter)))
+        exact_sites.append(ex.select(["Chromosome", "Start", "Strand"]).with_columns(
+            [pl.lit(condition).alias("Condition"), pl.lit(sample).alias("Sample")]))
 
         # Compute relative positions on template
         overlap_df = overlap_df.with_columns([
@@ -730,10 +750,15 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
     fig3 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, 
                                                    normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, 
                                                    count_type="inclusive", smoothing=smoothing, smooth_across_regions=smooth_across_regions)
-    #Exonic regions only
-    fig4 = metagene_modification_distribution_plot(interpolated_transcripts_df, gene_body_df, conditions, UTR5_dim = 50, UTR3_dim = 50, CDS_dim = 100, 
-                                                   normalization = normalization, coverage_filter= coverage_filter, gene_id=gene_id, mod_type=mod_type, 
-                                                   count_type="exclusive", smoothing=smoothing, smooth_across_regions=smooth_across_regions)
+    #Exonic regions only: exact positions on the spliced transcript (replaces the bin-level intron removal)
+    exact = pl.concat(exact_sites).with_columns(pl.col("Chromosome").cast(pl.Utf8))
+    if gene_id != "":
+        exact_mapped = map_sites_to_metagene(exact, exon_table.filter(pl.col("Gene_id") == gene_id))
+    else:
+        exact_mapped = map_sites_to_metagene(exact, exon_table)
+    fig4, exact_profiles = metagene_exact_condition_plot(exact_mapped, bins=metagene_bins, smoothing=exact_smoothing,
+                                                         smooth_across_regions=smooth_across_regions,
+                                                         title=f"{moddict_mapping_reverse(mod_type)} sites" if mod_type else "all modification sites")
     if output_folder != "":  
         if not os.path.exists(os.path.join(output_folder,f"statistics")):
             os.makedirs(os.path.join(output_folder,f"statistics"), exist_ok=True)
@@ -759,5 +784,231 @@ def metagene_body_coverage(gtf_df, gene_body_df, data_files, conditions, samplen
         fig3.savefig(f"{output_name}_metagene_plot_including_intronic_regions.png", format="png")
         fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.svg", format="svg")
         fig4.savefig(f"{output_name}_metagene_plot_exonic_regions.png", format="png")
+        exact_profiles.write_csv(f"{output_name}_metagene_plot_exonic_regions_profiles.tsv", separator="\t")
 
     return interpolated_transcripts_df, feature_distribution_df, fig, fig2, fig3, fig4
+
+# ---------------------------------------------------------------------------
+# Exact metagene on spliced transcript coordinates
+# ---------------------------------------------------------------------------
+REGIONS = ("5'UTR", "CDS", "3'UTR")
+
+
+def build_spliced_exon_table(gene_body_df):
+    """One row per exon piece (5'UTR / CDS / 3'UTR) of the selected transcript per gene.
+
+    Coordinates are converted to 0-based half-open (GTF is 1-based inclusive) so they can be
+    joined directly with modkit/DModE BED positions. For every piece the distance of its 5' end
+    from the 5' end of its region along the *spliced* transcript (Region_offset) and the total
+    spliced length of the region (Region_length) are added, both in transcript 5'->3' order.
+    """
+    g = gene_body_df
+    if not isinstance(g, pl.DataFrame):
+        g = pl.from_pandas(g)
+    cols = {c.lower(): c for c in g.columns}
+    g = g.select([
+        pl.col(cols["seqname"] if "seqname" in cols else cols["chromosome"]).cast(pl.Utf8).alias("Chromosome"),
+        (pl.col(cols["start"]) - 1).alias("Start"),
+        pl.col(cols["end"]).alias("End"),
+        pl.col(cols["feature"]).alias("Region"),
+        pl.col(cols["strand"]).cast(pl.Utf8).alias("Strand"),
+        pl.col(cols["gene_id"]).alias("Gene_id"),
+        pl.col(cols["gene_name"]).alias("Gene_name"),
+        pl.col(cols["transcript_id"]).alias("Transcript_id"),
+    ]).filter(pl.col("Region").is_in(REGIONS)).unique()
+    g = g.with_columns([
+        (pl.col("End") - pl.col("Start")).alias("Exon_length"),
+        pl.when(pl.col("Strand") == "+").then(pl.col("Start")).otherwise(-pl.col("End")).alias("_order"),
+    ]).sort(["Transcript_id", "Region", "_order"])
+    g = g.with_columns([
+        (pl.col("Exon_length").cum_sum().over(["Transcript_id", "Region"]) - pl.col("Exon_length")).alias("Region_offset"),
+        pl.col("Exon_length").sum().over(["Transcript_id", "Region"]).alias("Region_length"),
+    ]).drop("_order")
+    return g
+
+
+def map_sites_to_metagene(sites, exon_table):
+    """Place sites on the spliced 5'UTR/CDS/3'UTR template.
+
+    sites: DataFrame (pandas or polars) with Chromosome, Start (0-based), Strand and any other columns.
+    Returns a polars DataFrame with the site columns plus Gene_id, Gene_name, Transcript_id, Region,
+    Rel (0-1 position within the region along the spliced transcript) and Weight (1 / number of
+    genes the site maps to, so every site counts once in total).
+    The join is strand-specific; a site is only assigned to an exon of a gene on the same strand.
+    """
+    s = sites.to_pandas() if isinstance(sites, pl.DataFrame) else sites.copy()
+    s = s.reset_index(drop=True)
+    # site columns that clash with the exon payload would be shadowed in the join -> keep them as *_site
+    clash = [c for c in exon_table.columns if c in s.columns and c not in ("Chromosome", "Start", "End", "Strand")]
+    s = s.rename(columns={c: f"{c}_site" for c in clash})
+    s["_site"] = np.arange(len(s))
+    s["Chromosome"] = s["Chromosome"].astype(str)
+    s["Strand"] = s["Strand"].astype(str)
+    s["End"] = s["Start"] + 1
+    joined = pr.PyRanges(s).join(pr.PyRanges(exon_table.to_pandas()), strandedness="same", suffix="_exon").df
+    if len(joined) == 0:
+        return pl.DataFrame()
+    for c in ("Chromosome", "Strand"):
+        joined[c] = joined[c].astype(str)
+    plus = joined["Strand"] == "+"
+    pos = np.where(plus, joined["Start"] - joined["Start_exon"], joined["End_exon"] - 1 - joined["Start"])
+    joined["Rel"] = (joined["Region_offset"] + pos + 0.5) / joined["Region_length"]
+    joined["Weight"] = 1.0 / joined.groupby("_site")["_site"].transform("size")
+    return pl.from_pandas(joined.drop(columns=["End_exon", "Exon_length"]))
+
+
+def _template_bins(bins):
+    """Bin edges on the 0-3 template (5'UTR 0-1, CDS 1-2, 3'UTR 2-3) with bins[i] bins per region."""
+    edges = np.concatenate([np.linspace(i, i + 1, b + 1)[:-1] for i, b in enumerate(bins)] + [np.array([3.0])])
+    return edges
+
+
+def metagene_profile(mapped, bins=(20, 20, 20), weight_col="Weight"):
+    """Site density on the 0-3 template (5'UTR 0-1, CDS 1-2, 3'UTR 2-3).
+
+    Density is per unit of template length (it integrates to 1 over 0-3), so values are
+    comparable between regions and do not depend on how many bins a region gets.
+    Returns (density, bin_edges).
+    """
+    edges = _template_bins(bins)
+    if mapped is None or mapped.height == 0:
+        return np.zeros(len(edges) - 1), edges
+    x = mapped["Region"].replace_strict({r: i for i, r in enumerate(REGIONS)}, return_dtype=pl.Float64).to_numpy() \
+        + np.clip(mapped["Rel"].to_numpy(), 0, 1 - 1e-12)
+    w = mapped[weight_col].to_numpy() if weight_col in mapped.columns else np.ones(mapped.height)
+    h, _ = np.histogram(x, edges, weights=w)
+    dens = h / (h.sum() * np.diff(edges)) if h.sum() > 0 else h.astype(float)
+    return dens, edges
+
+
+def _smooth_template(dens, bins, smoothing, smooth_across_regions):
+    return smooth_by_region(dens, bins[0], bins[1], bins[2], smoothing, smooth_across_regions)
+
+
+def _style_template_axes(ax, title=""):
+    for v, lab in ((1, "start"), (2, "stop")):
+        ax.axvline(v, color="black", linestyle=":", linewidth=1, zorder=1.5)   # above the grey fill, below the curves
+        ax.text(v, 1.0, lab, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=9)
+    ax.set_xticks([0.5, 1.5, 2.5])
+    ax.set_xticklabels(["5′UTR", "CDS", "3′UTR"])
+    ax.set_xlim(0, 3)
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel("Site density")
+    ax.spines[["top", "right"]].set_visible(False)
+    if title:
+        ax.set_title(title, pad=18)
+
+
+def _profile_table(dens, edges, bins, smoothing, smooth_across_regions, group):
+    reg = np.repeat(REGIONS, bins)
+    return pl.DataFrame({"group": group, "bin": np.arange(len(dens)), "region": reg,
+                         "x_start": edges[:-1], "x_end": edges[1:], "x_center": (edges[:-1] + edges[1:]) / 2,
+                         "density": dens,
+                         "density_smoothed": _smooth_template(dens, bins, smoothing, smooth_across_regions)})
+
+
+def metagene_exact_condition_plot(mapped, bins=(20, 20, 20), smoothing=1, smooth_across_regions=False, title=""):
+    """Exon-only metagene per condition from map_sites_to_metagene output (needs a Condition column).
+    Every site x sample row counts once (divided over the genes it maps to)."""
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    rows = []
+    for cond in sorted(mapped["Condition"].unique().to_list()):
+        sub = mapped.filter(pl.col("Condition") == cond)
+        dens, edges = metagene_profile(sub, bins)
+        t = _profile_table(dens, edges, bins, smoothing, smooth_across_regions, cond)
+        rows.append(t)
+        n_sites = sub.select(["Chromosome", "Start", "Strand"]).n_unique()
+        n_samples = sub["Sample"].n_unique() if "Sample" in sub.columns else 1
+        ax.plot(t["x_center"], t["density_smoothed"], lw=1.5, label=f"{cond} ({n_sites:,} sites, {n_samples} samples)")
+    _style_template_axes(ax, title)
+    ymax = max([max(np.nanmax(l.get_ydata()), 0) for l in ax.get_lines() if len(l.get_ydata()) > 3] +
+               [max(c.get_paths()[0].vertices[:, 1].max(), 0) for c in ax.collections if c.get_paths()] + [1e-9])
+    ax.set_ylim(0, ymax * 1.4)   # headroom so the legend does not cover the curves
+    ax.legend(loc="upper left", frameon=False)
+    plt.tight_layout()
+    return fig, pl.concat(rows)
+
+
+def _comparison_from_name(diff_table):
+    """'infected_VS_uninfected_diff_gene_mod.tsv' -> 'infected' (the condition the difference refers to)."""
+    if isinstance(diff_table, str):
+        base = os.path.basename(diff_table)
+        if "_VS_" in base:
+            return base.split("_VS_")[0]
+    return ""
+
+
+def metagene_differential(diff_table, gene_body_df, alpha=0.05, min_freq_diff=10.0, mod_type="",
+                          bins=(20, 20, 20), smoothing=1, smooth_across_regions=False,
+                          output_folder="", condition_name="", min_sites_curve=20):
+    """Metagene of differential modification sites from a DModE *_diff_gene_mod.tsv table.
+
+    Groups: gained (padj < alpha and diff >= +min_freq_diff), lost (padj < alpha and diff <=
+    -min_freq_diff) and all tested sites of the same modification type (grey background).
+    Returns the figure, the profiles (density per template length, raw and smoothed) and a
+    per-region table (sites per region and sites per 1,000 tested sites).
+    """
+    condition_name = condition_name or _comparison_from_name(diff_table)
+    d = pd.read_csv(diff_table, sep="\t") if isinstance(diff_table, str) else diff_table.copy()
+    d = d.drop_duplicates("positions") if "positions" in d.columns else d
+    if mod_type != "":
+        d = d[d["mod_type"] == str(moddict_mapping_reverse(mod_type))]
+    d = d.rename(columns={"chrom": "Chromosome", "start": "Start", "strand": "Strand"})
+    d = d[["Chromosome", "Start", "Strand", "mod_type", "mod_freq_diff", "padj"] + (["positions"] if "positions" in d.columns else [])]
+    sig = d["padj"] < alpha
+    d["Group"] = np.where(sig & (d["mod_freq_diff"] >= min_freq_diff), "gained",
+                          np.where(sig & (d["mod_freq_diff"] <= -min_freq_diff), "lost", "not significant"))
+    exon_table = build_spliced_exon_table(gene_body_df)
+    mapped = map_sites_to_metagene(d, exon_table)
+    if mapped.height == 0:
+        logger.warning("No differential sites map to the selected transcripts")
+        return None, None, None
+    suffix = f" in {condition_name}" if condition_name else ""
+    groups = {"all tested": mapped, "gained": mapped.filter(pl.col("Group") == "gained"),
+              "lost": mapped.filter(pl.col("Group") == "lost")}
+    labels = {"all tested": "all tested", "gained": f"gain{suffix}", "lost": f"loss{suffix}"}
+    colors = {"gained": "#C9576B", "lost": "#4A6A8C"}
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    profiles, region_rows = [], []
+    n_tested_region = mapped.group_by("Region").agg(pl.col("Weight").sum().alias("n"))
+    tested = dict(zip(n_tested_region["Region"].to_list(), n_tested_region["n"].to_list()))
+    for gname, sub in groups.items():
+        dens, edges = metagene_profile(sub, bins)
+        t = _profile_table(dens, edges, bins, smoothing, smooth_across_regions, gname)
+        profiles.append(t)
+        n = int(round(sub["Weight"].sum())) if sub.height else 0
+        if n:
+            lab = f"{labels[gname]} (n = {n:,})"
+            if gname == "all tested":
+                ax.fill_between(t["x_center"], t["density_smoothed"], color="#BDBDBD", lw=0, label=lab)
+            elif n >= min_sites_curve:
+                ax.plot(t["x_center"], t["density_smoothed"], color=colors[gname], lw=1.5, label=lab)
+            else:
+                # too few sites for a density curve: show the individual positions as ticks
+                xs = sub["Region"].replace_strict({r: i for i, r in enumerate(REGIONS)}, return_dtype=pl.Float64).to_numpy() + sub["Rel"].to_numpy()
+                ax.plot(xs, np.zeros_like(xs), "|", color=colors[gname], ms=14, mew=1.5,
+                        label=f"{lab}, too few sites for a density curve", clip_on=False)
+        for r in REGIONS:
+            k = float(sub.filter(pl.col("Region") == r)["Weight"].sum()) if sub.height else 0.0
+            region_rows.append({"group": gname, "region": r, "sites": round(k, 2),
+                                "fraction_of_group": k / n if n else np.nan,
+                                "per_1000_tested": 1000 * k / tested.get(r, np.nan)})
+    mod_name = d["mod_type"].iloc[0] if mod_type else "all modifications"
+    _style_template_axes(ax, f"{mod_name} sites (padj < {alpha:g}, |Δ| ≥ {min_freq_diff:g} pp)")
+    ymax = max([max(np.nanmax(l.get_ydata()), 0) for l in ax.get_lines() if len(l.get_ydata()) > 3] +
+               [max(c.get_paths()[0].vertices[:, 1].max(), 0) for c in ax.collections if c.get_paths()] + [1e-9])
+    ax.set_ylim(0, ymax * 1.4)   # headroom so the legend does not cover the curves
+    ax.legend(loc="upper left", frameon=False)
+    plt.tight_layout()
+    profiles, regions = pl.concat(profiles), pl.DataFrame(region_rows)
+    if output_folder:
+        os.makedirs(output_folder, exist_ok=True)
+        tag = str(moddict_mapping_reverse(mod_type)) if mod_type else "all_modtypes"
+        base = os.path.join(output_folder, f"differential_metagene_{tag}")
+        fig.savefig(f"{base}.svg", format="svg"); fig.savefig(f"{base}.png", format="png", dpi=300)
+        profiles.write_csv(f"{base}_profiles.tsv", separator="\t")
+        regions.write_csv(f"{base}_regions.tsv", separator="\t")
+        mapped.drop(["_site"]).with_columns(
+            (pl.col("Region").replace_strict({r: i for i, r in enumerate(REGIONS)}, return_dtype=pl.Float64)
+             + pl.col("Rel")).alias("x")).write_csv(f"{base}_sites.tsv", separator="\t")
+    return fig, profiles, regions
