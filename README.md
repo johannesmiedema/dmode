@@ -314,7 +314,7 @@ dmode diff_transcript_expression_and_modification \
 | `--modification` | *(all detected)* | Restrict to one or more modification types: `m6A`, `Am`, `Ino`, `pseU`, `Um`, `Gm`, `Cm`, `m5C`. |
 | `--coverage_filter` / `-f` | `20` | Minimum read coverage for a site to be included. |
 | `--frequency_filter` / `-q` | `10` | Minimum modification frequency (%) for inclusion. |
-| `--alpha` / `-a` | `0.01` | Significance threshold for statistical tests. |
+| `--alpha` / `-a` | `0.05` | Significance threshold for statistical tests. |
 | `--p_value_correction` / `-v` | `SLIM` | Multiple-testing correction: `SLIM` or `BH`. |
 | `--chromosome` / `-x` | *(all)* | Restrict to a single chromosome. |
 | `--output_folder` / `-o` | *(required)* | All results, plots, and logs are written here. |

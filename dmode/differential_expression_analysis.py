@@ -64,7 +64,33 @@ def merge_single_sample_feature_count_tables(input_files: list, conditions: list
 def merge_single_sample_oarfish_count_tables(input_files: list, conditions: list, samplenames:list, output_folder: str="")->pd.DataFrame | dict:
     """
     Merge multiple Oarfish quantification files into a single count matrix.
-
+    
+    This function combines individual Oarfish output files from multiple samples
+    into a unified count matrix for differential expression analysis.
+    
+    Parameters
+    ----------
+    input_files : list
+        List of file paths to Oarfish quantification .tsv files (one per sample).
+    conditions : list
+        List of condition labels corresponding to each sample (e.g., ['control', 'treatment']).
+    samplenames : list
+        List of sample names corresponding to each input file.
+    output_folder : str
+        Directory path where the merged count table will be saved.
+    
+    Returns
+    -------
+    pd.DataFrame
+        Merged count matrix with transcripts/genes as rows and samples as columns.
+    dict
+        Dictionary mapping sample names to their corresponding conditions.
+    
+    Notes
+    -----
+    The function extracts gene/transcript IDs before the '|' separator.
+    The output file 'merged_oarfish_counts.tsv' is saved to the specified output folder.
+    
     Reads oarfish's native ``.quant`` output (columns ``tname``, ``len``, ``num_reads``).
     Transcript IDs are taken before the first '|' (GENCODE headers), as for Salmon.
     All files must come from the same oarfish index (identical row order).
